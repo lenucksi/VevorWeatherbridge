@@ -11,6 +11,35 @@ This add-on intercepts weather data from VEVOR weather stations (which use the W
 1. **MQTT Broker**: The Mosquitto broker add-on or an external MQTT broker
 2. **DNS Redirect**: Configure your router/DNS to redirect `rtupdate.wunderground.com` to your Home Assistant IP address
 
+## Reverse Proxy and Port 80
+
+The station uploads to `rtupdate.wunderground.com` over **plain HTTP on port 80** and cannot follow an HTTPS redirect. Put a reverse proxy on port 80 that matches the incoming `Host` header and forwards to this add-on's host port (the container listens on port `80` and publishes it as a host port, default `8098` - see the app's **Network** settings).
+
+Reference route with the [Traefik app](https://github.com/boomam/home-assistant-addons) using the file provider (YAML, hot-reload):
+
+```yaml
+http:
+  routers:
+    vevor-weather:
+      rule: "Host(`rtupdate.wunderground.com`)"
+      entryPoints: [web]        # plain HTTP only - never redirect this host to HTTPS
+      service: vevor-weather
+  services:
+    vevor-weather:
+      loadBalancer:
+        servers:
+          - url: "http://172.30.32.1:8098"   # Docker host gateway + published host port
+```
+
+With the app's default static configuration, all HTTP traffic is redirected to HTTPS, which breaks the upload. Disable that redirect via `custom_config.use_config_file` as described in the repository README, section "Network Setup".
+
+Quick check:
+
+```bash
+curl -H 'Host: rtupdate.wunderground.com' http://your-ha-ip/health
+# Expected: OK
+```
+
 ## Installation
 
 1. Add this repository to your Home Assistant add-on store

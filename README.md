@@ -29,7 +29,7 @@ It is explicitly forbidden to use it for any purpose that would be, direct or in
 1. **Home Assistant OS** or **Home Assistant Supervised**
 2. **MQTT Broker** - [Mosquitto broker add-on](https://github.com/home-assistant/addons/tree/master/mosquitto) recommended
 3. **DNS Redirect** - Pi-hole, router DNS override, or similar
-4. **Port 80 Access** - Via [Nginx Proxy Manager add-on](#nginx-proxy-manager-setup-recommended) or direct port mapping
+4. **Port 80 Access** - Via [Traefik reverse proxy](#traefik-reverse-proxy-setup-recommended) or direct port mapping
 
 ### Installation
 
@@ -42,7 +42,7 @@ It is explicitly forbidden to use it for any purpose that would be, direct or in
 
 3. **Configure** the add-on (see [Configuration](#configuration))
 
-4. **Set up port 80** access (see [Nginx Proxy Manager Setup](#nginx-proxy-manager-setup-recommended))
+4. **Set up port 80** access (see [Traefik Reverse Proxy Setup](#traefik-reverse-proxy-setup-recommended))
 
 5. **Configure DNS redirect** (see [DNS Setup](#dns-setup))
 
@@ -83,72 +83,93 @@ wu_password: "YOUR_STATION_KEY"
 
 ## Network Setup
 
-### Nginx Proxy Manager Setup (Recommended)
+### Traefik Reverse Proxy Setup (Recommended)
 
-The weather station sends data to port 80. Since Home Assistant uses port 80 for other services (emulated Hue), we recommend using [Nginx Proxy Manager](https://github.com/hassio-addons/addon-nginx-proxy-manager) to handle the routing.
+The weather station uploads to `rtupdate.wunderground.com` over **plain HTTP on port 80** and cannot follow an HTTPS redirect. Route that traffic through a reverse proxy that matches on the `Host` header, so other services can use ports 80/443 at the same time.
 
-#### Step 1: Install Nginx Proxy Manager Add-on
+The reference setup for this add-on uses the [Traefik app](https://github.com/boomam/home-assistant-addons) with the **file provider**: every route is a small YAML file, changes hot-reload without restarting the app, and the dashboard is available through the Home Assistant sidebar (Ingress).
 
-1. Add the community add-ons repository:
-   - **Settings** → **Add-ons** → **Add-on Store** → **⋮** → **Repositories**
-   - Add: `https://github.com/hassio-addons/repository`
+> **Important:** Never redirect `rtupdate.wunderground.com` to HTTPS. The station only speaks plain HTTP; a 301/308 silently breaks the uploads.
 
-2. Install **Nginx Proxy Manager** from the add-on store
+#### Step 1: Install the Traefik app
 
-3. Configure the add-on port:
-   - Set the admin interface to port 81
-   - Set HTTP port to 80
-   - Set HTTPS port to 443
+1. Add the repository:
+   - **Settings** → **Apps** → **App Store** → **⋮** → **Repositories**
+   - Add: `https://github.com/boomam/home-assistant-addons`
 
-4. Start the add-on and access admin at `http://your-ha-ip:81`
-   - Default login: `admin@example.com` / `changeme`
+2. Install **Traefik**. It binds port `80` (and optionally `443`). Stop or remap any other app that already occupies these ports (for example Nginx Proxy Manager).
 
-#### Step 2: Create Proxy Host for Weather Station
+3. Keep the default `dynamic_configuration_path` (`/config/traefik/`) or point it to your own directory.
 
-In Nginx Proxy Manager admin interface:
+#### Step 2: Disable the app's automatic HTTP to HTTPS redirect
 
-1. Go to **Proxy Hosts** → **Add Proxy Host**
+The static configuration shipped with the app redirects **all** HTTP traffic on the `web` entrypoint to HTTPS, which would break the station. Use the app option `custom_config.use_config_file` and provide your own static file (for example `/config/traefik/traefik.yaml`) without the redirect:
 
-2. Configure the **Details** tab:
+```yaml
+entryPoints:
+  web:
+    address: ":80"
+  websecure:
+    address: ":443"
 
-   | Field | Value |
-   |-------|-------|
-   | Domain Names | `rtupdate.wunderground.com` |
-   | Scheme | `http` |
-   | Forward Hostname/IP | `172.30.32.1` (HA internal IP) or `localhost` |
-   | Forward Port | `8099` (the port VevorWeatherbridge listens on) |
+api:
+  dashboard: true
+  insecure: true
 
-3. Enable **Block Common Exploits**
+providers:
+  file:
+    directory: "/config/traefik/dynamic"
+```
 
-4. Click **Save**
+#### Step 3: Add the route (dynamic configuration)
 
-#### Step 3: Update Home Assistant Configuration
-
-Add to your `configuration.yaml`:
+Create `vevor.yml` inside the dynamic directory watched by the file provider (for example `/config/traefik/dynamic/vevor.yml`):
 
 ```yaml
 http:
-  use_x_forwarded_for: true
-  trusted_proxies:
-    - 172.16.0.0/12    # Docker network range
-    - 127.0.0.1        # Localhost
+  routers:
+    vevor-weather:
+      rule: "Host(`rtupdate.wunderground.com`)"
+      entryPoints:
+        - web          # plain HTTP only - no HTTPS redirect
+      service: vevor-weather
+  services:
+    vevor-weather:
+      loadBalancer:
+        servers:
+          # Host gateway of the Home Assistant OS network + the host port
+          # configured for this add-on (see the app's Network section).
+          - url: "http://172.30.32.1:8098"
 ```
 
-Restart Home Assistant after this change.
+Adapt the port to the one you configured: the add-on listens on container port `80` and publishes it as a host port (default `8098`).
+
+#### Step 4: Verify
+
+```bash
+curl -H 'Host: rtupdate.wunderground.com' http://your-ha-ip/health
+# Expected: OK
+```
+
+Notes:
+
+- HTTPS for other hostnames can use any ACME server Traefik supports, including an internal CA such as [step-ca](https://smallstep.com/docs/step-ca/): configure `certificatesResolvers.<name>.acme.caServer` in the static file and make the ACME server's root CA trusted by the app (for example via the app option `env_vars` with `SSL_CERT_FILE=/config/<root-ca>.pem`).
+- If Home Assistant itself runs behind this proxy under its own hostname, enable **Settings → System → Network → HTTP server → Trust X-Forwarded-For** and add the proxy network (`172.30.32.0/23` for Home Assistant OS apps) under **Trusted proxies**. The driver does not need this: the bridge only accepts the weather upload.
+- Traefik's plain HTTP dashboard port (usually `8080`) can be unpublished from the app's **Network** settings if the dashboard should only be reachable through the Home Assistant Ingress.
 
 #### Alternative: Direct Port Mapping
 
-If you don't want to use Nginx Proxy Manager, you can map port 80 directly to the add-on. However, this may conflict with other services.
-
-In the add-on configuration:
+Instead of a reverse proxy you can map port 80 directly to this add-on. This is simple, but port 80 is then blocked for everything else (including Home Assistant's emulated Hue).
 
 ```yaml
 # Network configuration
 ports:
-  80/tcp: 80  # Direct mapping instead of default 8099
+  80/tcp: 80  # Direct mapping instead of the default host port
 ```
 
-> **Note:** This will prevent Home Assistant's emulated Hue from working on port 80.
+#### Alternative: Nginx Proxy Manager (legacy)
+
+Nginx Proxy Manager still works, but its configuration lives in a database-backed UI (no YAML hot-reload) and it cannot use a custom ACME server. If you already run it: create a proxy host for `rtupdate.wunderground.com` with scheme `http`, forward host `172.30.32.1` and the add-on's host port, and make sure that host does **not** force an HTTPS redirect.
 
 ### DNS Setup
 
@@ -309,9 +330,9 @@ automation:
    # Should return your HA IP
    ```
 
-2. **Check Nginx Proxy Manager** (if using):
-   - Verify proxy host is configured correctly
-   - Check NPM logs for incoming requests
+2. **Check the reverse proxy** (if using):
+   - Verify the route matches `Host: rtupdate.wunderground.com` and does **not** redirect to HTTPS
+   - Check the proxy's access log for incoming requests
 
 3. **Check add-on logs**:
    - Settings → Add-ons → VEVOR Weather Station Bridge → Log
@@ -319,8 +340,8 @@ automation:
 4. **Verify port is accessible**:
 
    ```bash
-   curl http://your-ha-ip:8099/weatherstation/updateweatherstation.php?test=1
-   # Should return "success"
+   curl http://your-ha-ip:8098/health
+   # Should return "OK" (add-on running plus MQTT connected)
    ```
 
 ### MQTT Connection Failed
@@ -355,9 +376,9 @@ automation:
 ┌─────────────────────────────────────────────────────┐
 │                 Home Assistant                       │
 │  ┌───────────────────────────────────────────────┐  │
-│  │        Nginx Proxy Manager (port 80)          │  │
+│  │       Traefik (port 80, Host routing)         │  │
 │  └───────────────────┬───────────────────────────┘  │
-│                      │ Proxy to port 8099            │
+│                      │ Proxy to host port 8098       │
 │  ┌───────────────────▼───────────────────────────┐  │
 │  │     VevorWeatherbridge Add-on (port 8099)     │  │
 │  └───────────────────┬───────────────────────────┘  │
@@ -386,7 +407,7 @@ automation:
 ### Home Assistant Add-ons
 
 - [Mosquitto Broker](https://github.com/home-assistant/addons/tree/master/mosquitto) - MQTT broker for Home Assistant
-- [Nginx Proxy Manager](https://github.com/hassio-addons/addon-nginx-proxy-manager) - Easy reverse proxy management
+- [Traefik for Home Assistant OS](https://github.com/boomam/home-assistant-addons) - Reverse proxy with YAML hot-reload and Ingress dashboard
 
 ### Visualization
 
@@ -395,8 +416,8 @@ automation:
 ### Documentation
 
 - [Home Assistant MQTT Discovery](https://www.home-assistant.io/integrations/mqtt/#mqtt-discovery)
-- [Nginx Proxy Manager Guide](https://nginxproxymanager.com/guide/)
-- [Add-on Documentation](vevor-weatherbridge/DOCS.md)
+- [Traefik documentation](https://doc.traefik.io/traefik/)
+- [Add-on Documentation](vevor-weatherbridge-go/DOCS.md)
 
 ## Development
 
