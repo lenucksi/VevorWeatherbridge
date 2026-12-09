@@ -5,6 +5,15 @@ All notable changes to the VEVOR Weather Station Bridge (Go) will be documented 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.4](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.3.3...vevor-weatherbridge-go-v0.3.4) (2026-12-09)
+
+### Security
+
+* tighten the AppArmor profile: it no longer grants every Linux capability
+  (`capability,`) and no longer references a binary path that does not exist.
+  The new profile was validated in enforce mode on a live install before this
+  release, so the app starts, connects to MQTT and publishes under it
+
 ## [0.3.3](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.3.2...vevor-weatherbridge-go-v0.3.3) (2026-12-09)
 
 ### Features
