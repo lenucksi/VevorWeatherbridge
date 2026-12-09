@@ -291,6 +291,6 @@ Licensed under [GPL-3.0](LICENSE). Based on the Python [VevorWeatherbridge](http
 
 ---
 
-**Questions or issues?** [Open an issue](https://github.com/lenucksi/VevorWeatherbridge/issues) · Security: [SECURITY.md](.github/SECURITY.md)
+**Questions or issues?** [Open an issue](https://github.com/lenucksi/VevorWeatherbridge/issues) · Security: [SECURITY.md](.github/SECURITY.md) · [Sponsor this project](https://github.com/sponsors/lenucksi) if you need guaranteed responses or backports.
 
 *Provided without support or guarantee of any kind. Do not use this for anything related to the safety or security of buildings, machinery, or human life.*

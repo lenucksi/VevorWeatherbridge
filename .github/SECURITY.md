@@ -2,46 +2,60 @@
 
 ## Supported Versions
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 0.2.x   | :white_check_mark: |
+| Version | Supported |
+| ------- | --------- |
+| latest release | ✅ |
+| anything older | ❌ |
 
-Only the latest release is actively supported with security updates. Security updates are only brought in via Renovate and Dependabot. No support or guarantees for function, safety or security of any sorts. Expect that this software will kill your dog and eat it. It is explicitly forbidden to use it for any purpose that would be, direct or indirectly, be connected to anything that would be related to safety or security of building, entity, machinery, etc. You have been warned.
+Only the **latest release** receives security fixes, and those land in the next
+release on `main`. There are **no backports** to older tags — if you are on an
+older version, update instead of asking for a patch.
+
+## What you can expect
+
+- **Best effort, no SLA.** This is a spare-time project.
+- Dependency and base-image updates are handled by Renovate; the gates
+  (govulncheck, Trivy, Grype, CodeQL, Scorecard) run in CI.
+- Published images are signed keyless with Cosign and carry an SBOM and build
+  provenance attestation.
+- **No warranty of any kind.** Not for function, safety or security. Do not use
+  this software where a failure could endanger people, buildings or machinery.
+
+## Need more than that? Insert coin
+
+Guaranteed response times, backports to a version you are pinned to, a security
+review of your deployment, or a maintained fork: that is paid work.
+
+- [Sponsor this project on GitHub Sponsors](https://github.com/sponsors/lenucksi)
+  — that is the "insert coin" button, and it also shows up in the repository
+  header.
+- To talk about scope **before** paying, use the private
+  [vulnerability reporting](https://github.com/lenucksi/VevorWeatherbridge/security/advisories/new)
+  channel. It is private, it gets read, and nothing appears publicly.
+- GitHub Sponsors itself has no direct messaging: sponsors can opt in to email
+  updates from the maintainer, but there is no way to reply inside a
+  sponsorship. Use one of the two channels above when you need an answer.
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in this project, please report it responsibly:
+1. **Do NOT** open a public issue for a security problem.
+2. Use GitHub's [private vulnerability reporting](https://github.com/lenucksi/VevorWeatherbridge/security/advisories/new).
+3. Include a description, steps to reproduce, the impact, and a suggested fix if
+   you have one.
 
-1. **Do NOT** create a public GitHub issue for security vulnerabilities
-2. **Email**: Report vulnerabilities privately via GitHub's [private vulnerability reporting](https://github.com/lenucksi/VevorWeatherbridge/security/advisories/new)
-3. **Include**:
-   - Description of the vulnerability
-   - Steps to reproduce
-   - Potential impact
-   - Suggested fix (if any)
+## Security measures in this repository
 
-## Response Timeline
-
-- Best effort only.
-
-## Security Measures
-
-This project implements several security measures:
-
-- **Dependency Scanning**: Automated vulnerability scanning via Renovate and Dependabot.
-- **Code Scanning**: OpenSSF Scorecard analysis
-- **Pinned Dependencies**: GitHub Actions and Docker images pinned to SHA digests
-- **Minimal Permissions**: Workflows use least-privilege permissions
+- Dependency updates via Renovate, auto-merged once CI is green
+- CodeQL for Go and GitHub Actions, plus OpenSSF Scorecard
+- `govulncheck` in CI and locally through `prek`
+- Trivy and Grype scans of the published images, SBOM generated with Syft
+- Actions and base images pinned by digest, least-privilege workflow permissions
+- Cosign keyless signatures and provenance attestations on every image
 
 ## Scope
 
-This security policy covers:
+In scope: the Home Assistant app, its Docker images, and the workflows in this
+repository.
 
-- The VevorWeatherbridge Home Assistant add-on
-- Associated Docker images
-- GitHub Actions workflows
-
-Out of scope:
-
-- Third-party dependencies (report to respective maintainers)
-- Home Assistant core or MQTT broker vulnerabilities
+Out of scope: third-party dependencies (report those upstream) and Home
+Assistant core or MQTT broker issues.
