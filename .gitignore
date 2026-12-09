@@ -34,11 +34,33 @@ vevor-weatherbridge-go/vevor-weatherbridge-go
 # Logs
 *.log
 
-# Claude Dev-Docs
-dev-docs/
 
 # rumdl
 .rumdl_cache
 
 # Local backups / temp
 tmp/
+
+# Generated supply-chain artefacts (CI-only, never committed)
+sbom-*.json
+sbom-*.spdx.json
+sbom-*.cdx.json
+NOTICE.md
+trivy-results.sarif
+grype-results.sarif
+*.sarif
+
+# Tool caches
+.ruff_cache/
+.cache/
+.aislop/cache/
+
+# Agent reports (local working material, never part of the published repo)
+subagent-reports/
+docs/drafts/
+
+# Local research/analysis notes (agent output, keep out of the published repo)
+dev-docs/analysis/
+dev-docs/research/
+*_ANALYSIS.md
+*_RESEARCH.md
