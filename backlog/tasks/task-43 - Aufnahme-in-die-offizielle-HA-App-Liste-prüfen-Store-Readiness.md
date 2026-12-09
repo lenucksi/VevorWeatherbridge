@@ -1,10 +1,11 @@
 ---
 id: TASK-43
 title: Aufnahme in die offizielle HA-App-Liste prüfen (Store-Readiness)
-status: To Do
+status: Done
 assignee: []
 created_date: "2026-12-09T14:51:31Z"
-updated_date: "2026-12-09T14:51:43Z"
+updated_date: "2026-12-09T20:07:53Z"
+completed_date: "2026-12-09T20:07:53Z"
 labels:
   - addon
   - docs
@@ -44,3 +45,15 @@ Das Repository ist derzeit ein Custom-Repository (`repository.yaml`); Nutzer mü
 5. Optional und nicht blockierend: GitHub Social Preview ist ein GitHub-UI-Setting (nicht im Repo) und bleibt offener Punkt für den Betreiber; `translations/en.yaml` + `de.yaml` nur, wenn der Konfig-Dialog Priorität bekommt.
 6. Keine Marketplace- oder HACS-Artefakte anlegen.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Readiness-Abgleich 2026-12-09 gegen die Kriterien der offiziellen App-Liste (PR an home-assistant/addons, Marketplace nimmt keine Apps auf): ERFUELLT - Build ueber GitHub Actions fuer amd64+aarch64, DOCS.md/CHANGELOG/README/icon.png/logo.png vorhanden, arch-Liste deckungsgleich mit den gebauten Images, Image signiert (cosign) mit SBOM+Provenance, Repo public GPL-3.0, ausfuehrliche Troubleshooting-Doku. OFFEN - keine translations/en.yaml (Editor-Labels nur Englisch), kein README.md im App-Ordner fuer die Store-Ansicht, keine Screenshots, OSS-Frame 'not maintained by HA team' muss in der Store-Beschreibung stehen, kein zweiter unabhaengiger Maintainer. ENTSCHEIDUNG - derzeit KEIN PR an home-assistant/addons: die offizielle Liste erwartet gepflegte Apps; mit 1 Sponsor, einem Ein-Personen-Projekt und laufenden Rewrites waere die Zusage nicht ehrlich haltbar. Custom-Repository bleibt der Weg; Neubewertung nach Backlog.md-Rewrite und SieveEditor-Rust-Rewrite.
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Readiness bewertet und Entscheidung dokumentiert: Aufnahme in die offizielle App-Liste jetzt nicht beantragen (translation-Dateien, Store-README, Screenshots und ein zweiter Maintainer fehlen; Zusage waere nicht haltbar). Custom-Repository bleibt; Neubewertung nach den laufenden Rewrites.
+<!-- SECTION:FINAL_SUMMARY:END -->

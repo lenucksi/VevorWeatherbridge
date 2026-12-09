@@ -1,10 +1,11 @@
 ---
 id: TASK-42
 title: "Multi-Station-Support: WU-Uploads pro Station trennen (Issue #96)"
-status: To Do
+status: Done
 assignee: []
 created_date: "2026-12-09T14:51:15Z"
-updated_date: "2026-12-09T14:51:24Z"
+updated_date: "2026-12-09T20:04:01Z"
+completed_date: "2026-12-09T20:04:01Z"
 labels:
   - feature
   - mqtt
@@ -48,3 +49,15 @@ Die Bridge wertet heute jeden WU-Upload als dasselbe Gerät (`weather_station`):
 7. Doku: DOCS.md-Optionsliste, README-Abschnitt zu mehreren Stationen, docs/hardware.md-Zeile Multiple uploaders ersetzen.
 8. Gates: gofmt, golangci-lint, go test ./..., bunx aislop ci --staged vevor-weatherbridge-go (Score 100).
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Umgesetzt und verifiziert: 0.3.0 multi_station (ID -> eigenes Geraet), 0.3.1 has_entity_name + altes Geraet offline, 0.3.3 adopt_station_id + last_seen + 30-Tage-Notification. Live-Nachweis: zwei Stationen (1234567890, GARTEN01) getrennt, 11 Sensoren je Geraet; adopt_station_id haelt die bestehenden Entity-IDs samt Historie (Migration mit Backup 5d9aab1e). Issue #96 kommentiert.
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Multi-Station-Support implementiert (0.3.0/0.3.1/0.3.3): ID wird Geraete-ID, station_password optional als Allowlist, adopt_station_id erhaelt bestehende Entities und Historie. Live verifiziert mit zwei Stationen und einer migrierten Bestandsinstallation (Backup vorher angelegt und geprueft). Issue #96 kommentiert.
+<!-- SECTION:FINAL_SUMMARY:END -->
