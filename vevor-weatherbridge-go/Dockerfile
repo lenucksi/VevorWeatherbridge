@@ -52,7 +52,7 @@ FROM ghcr.io/home-assistant/base:3.24@sha256:5021aac8a4b7f2a1397e23a9749dfe9f736
 ARG VERSION=dev
 LABEL io.hass.version="${VERSION}" \
       io.hass.type="app" \
-      io.hass.arch="amd64|aarch64"
+      io.hass.arch="aarch64|amd64"
 
 # Pull current Alpine security fixes into the runtime layer.
 # The pinned HA base tag can lag behind the distro repository; the nightly

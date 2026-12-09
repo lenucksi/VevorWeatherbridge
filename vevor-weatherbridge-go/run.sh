@@ -26,26 +26,26 @@ set -e
 bashio::log.info "Starting VEVOR Weather Station Bridge (Go)..."
 
 # Read device configuration using bashio
-export DEVICE_NAME=$(bashio::config 'device_name')
-export DEVICE_MANUFACTURER=$(bashio::config 'device_manufacturer')
-export DEVICE_MODEL=$(bashio::config 'device_model')
-export UNITS=$(bashio::config 'units')
-export MQTT_PREFIX=$(bashio::config 'mqtt_prefix')
-export TZ=$(bashio::config 'timezone')
-export LOG_LEVEL=$(bashio::config 'log_level')
-export MULTI_STATION=$(bashio::config 'multi_station')
-export STATION_PASSWORD=$(bashio::config 'station_password')
-export ADOPT_STATION_ID=$(bashio::config 'adopt_station_id')
+DEVICE_NAME="$(bashio::config 'device_name')"; export DEVICE_NAME
+DEVICE_MANUFACTURER="$(bashio::config 'device_manufacturer')"; export DEVICE_MANUFACTURER
+DEVICE_MODEL="$(bashio::config 'device_model')"; export DEVICE_MODEL
+UNITS="$(bashio::config 'units')"; export UNITS
+MQTT_PREFIX="$(bashio::config 'mqtt_prefix')"; export MQTT_PREFIX
+TZ="$(bashio::config 'timezone')"; export TZ
+LOG_LEVEL="$(bashio::config 'log_level')"; export LOG_LEVEL
+MULTI_STATION="$(bashio::config 'multi_station')"; export MULTI_STATION
+STATION_PASSWORD="$(bashio::config 'station_password')"; export STATION_PASSWORD
+ADOPT_STATION_ID="$(bashio::config 'adopt_station_id')"; export ADOPT_STATION_ID
 export APP_DATA_DIR=/data
 
 # Generate device ID from device name (lowercase, replace spaces with underscores)
-export DEVICE_ID=$(echo "${DEVICE_NAME}" | tr '[:upper:]' '[:lower:]' | tr ' ' '_')
+DEVICE_ID="$(echo "${DEVICE_NAME}" | tr '[:upper:]' '[:lower:]' | tr ' ' '_')"; export DEVICE_ID
 
 # Weather Underground forwarding (optional)
 if bashio::config.true 'wu_forward'; then
     export WU_FORWARD="true"
-    export WU_USERNAME=$(bashio::config 'wu_username')
-    export WU_PASSWORD=$(bashio::config 'wu_password')
+    WU_USERNAME="$(bashio::config 'wu_username')"; export WU_USERNAME
+    WU_PASSWORD="$(bashio::config 'wu_password')"; export WU_PASSWORD
     bashio::log.info "Weather Underground forwarding enabled"
 else
     export WU_FORWARD="false"
@@ -84,10 +84,10 @@ else
 
     if bashio::var.true "${MQTT_AVAILABLE}"; then
         bashio::log.debug "MQTT service is available, fetching credentials..."
-        export MQTT_HOST=$(bashio::services "mqtt" "host")
-        export MQTT_PORT=$(bashio::services "mqtt" "port")
-        export MQTT_USER=$(bashio::services "mqtt" "username")
-        export MQTT_PASSWORD=$(bashio::services "mqtt" "password")
+        MQTT_HOST="$(bashio::services "mqtt" "host")"; export MQTT_HOST
+        MQTT_PORT="$(bashio::services "mqtt" "port")"; export MQTT_PORT
+        MQTT_USER="$(bashio::services "mqtt" "username")"; export MQTT_USER
+        MQTT_PASSWORD="$(bashio::services "mqtt" "password")"; export MQTT_PASSWORD
 
         bashio::log.info "Using Home Assistant MQTT broker from Supervisor"
         bashio::log.info "MQTT Host: ${MQTT_HOST}:${MQTT_PORT}"

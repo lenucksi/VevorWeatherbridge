@@ -5,6 +5,21 @@ All notable changes to the VEVOR Weather Station Bridge (Go) will be documented 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.5](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.3.4...vevor-weatherbridge-go-v0.3.5) (2026-12-09)
+
+### Features
+
+* translated option names and descriptions (`translations/en.yaml`), so the
+  configuration page no longer shows bare keys
+* a README inside the app folder, which is what a store listing shows before
+  installation
+
+### Bug Fixes
+
+* `run.sh` declares and exports separately (shellcheck SC2155, 17 places)
+* dropped the explicit `startup`/`boot` values that only repeated the defaults
+* `io.hass.arch` uses the documented order
+
 ## [0.3.4](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.3.3...vevor-weatherbridge-go-v0.3.4) (2026-12-09)
 
 ### Security

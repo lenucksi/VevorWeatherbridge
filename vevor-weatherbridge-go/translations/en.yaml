@@ -1,0 +1,77 @@
+---
+configuration:
+  device_name:
+    name: Device name
+    description: >-
+      Name of the weather station as it appears in Home Assistant.
+  device_manufacturer:
+    name: Manufacturer
+    description: >-
+      Manufacturer shown on the Home Assistant device page.
+  device_model:
+    name: Model
+    description: >-
+      Model shown on the Home Assistant device page.
+  units:
+    name: Units
+    description: >-
+      Unit system for the published sensors: metric or imperial.
+  mqtt_host:
+    name: MQTT host
+    description: >-
+      Broker host. Leave empty to use the broker the Supervisor reports, which
+      only works with the Mosquitto app.
+  mqtt_port:
+    name: MQTT port
+    description: >-
+      Broker port, usually 1883.
+  mqtt_user:
+    name: MQTT username
+    description: >-
+      Broker username. Leave empty to use the credentials the Supervisor reports.
+  mqtt_password:
+    name: MQTT password
+    description: >-
+      Broker password. Leave empty to use the credentials the Supervisor reports.
+  mqtt_prefix:
+    name: MQTT discovery prefix
+    description: >-
+      Discovery prefix used by Home Assistant, usually `homeassistant`.
+  timezone:
+    name: Timezone
+    description: >-
+      Timezone used for the `measured_on` attribute of every sensor.
+  wu_forward:
+    name: Forward to Weather Underground
+    description: >-
+      Send the received upload on to the real Weather Underground service so an
+      existing feed stays alive.
+  wu_username:
+    name: Weather Underground station ID
+    description: >-
+      Only used when forwarding is enabled.
+  wu_password:
+    name: Weather Underground password
+    description: >-
+      Only used when forwarding is enabled.
+  log_level:
+    name: Log level
+    description: >-
+      Verbosity of the app log: DEBUG, INFO, WARNING or ERROR.
+  multi_station:
+    name: Multiple stations
+    description: >-
+      Give every uploader its own Home Assistant device, keyed by the station ID
+      it sends. Off keeps every upload on one device.
+  station_password:
+    name: Station password
+    description: >-
+      Optional allowlist. When set, only uploads carrying this password are
+      published; others are acknowledged but ignored.
+  adopt_station_id:
+    name: Adopt station ID
+    description: >-
+      Station ID whose uploads keep the existing device and its entities, so
+      switching multi-station mode on preserves history.
+network:
+  80/tcp: Weather station HTTP endpoint
