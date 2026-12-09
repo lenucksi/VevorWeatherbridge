@@ -5,6 +5,15 @@ All notable changes to the VEVOR Weather Station Bridge (Go) will be documented 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.3](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.2.2...vevor-weatherbridge-go-v0.2.3) (2026-12-09)
+
+### Bug Fixes
+
+* restore the proven AppArmor profile. Both rewritten variants denied reading
+  `/init`, so the app could not start; the inherited profile is known to work
+  in this container and keeps the security-rating point. Tightening it needs a
+  complain-mode audit on a live install first (tracked separately)
+
 ## [0.2.2](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.2.1...vevor-weatherbridge-go-v0.2.2) (2026-12-09)
 
 ### Bug Fixes
