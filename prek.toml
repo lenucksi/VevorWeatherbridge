@@ -111,6 +111,15 @@ entry = "bash -c 'cd vevor-weatherbridge-go && outdated=$(go list -m -u all 2>/d
 pass_filenames = false
 stages = ["pre-commit"]
 
+# SPDX headers on every source file the repo ships.
+[[repos.hooks]]
+id = "spdx-headers"
+name = "SPDX license headers"
+language = "system"
+entry = "scripts/check-spdx.sh ."
+pass_filenames = false
+stages = ["pre-commit"]
+
 # Conventional Commits. Uses cocogitto when it is installed (devcontainer,
 # CI) and falls back to a strict subject-line check so the hook also works on
 # a bare host (cog is a Rust binary and not part of the Go/Node toolchain).

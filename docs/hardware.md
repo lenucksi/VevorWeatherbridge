@@ -46,6 +46,17 @@ this page.
 | Parallel WU forwarding | `wu_forward` keeps your existing Weather Underground feed alive |
 | Station quirks handled | Non-zero-padded `dateutc`, camelCase `solarRadiation`, missing `action=updateraw` — all confirmed by independent captures and handled in the parser |
 
+## Clock display and DST
+
+The station's own clock does not handle daylight saving time: during summer time
+the console and the outdoor display run one hour off. That is a firmware bug on
+the display side only.
+
+The uploads are unaffected. The station always sends `dateutc` in **UTC**, and
+the bridge converts it to the configured `timezone` before publishing, so the
+`measured_on` attribute of every sensor is correct all year. If the display shows
+14:17 while it is 13:17 locally, the data in Home Assistant is still right.
+
 ## What does not work
 
 | Limitation | Why |

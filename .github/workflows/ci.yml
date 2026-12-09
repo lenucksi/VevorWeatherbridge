@@ -48,6 +48,9 @@ jobs:
         with:
           dockerfile: vevor-weatherbridge-go/Dockerfile
 
+      - name: Check SPDX headers
+        run: ./scripts/check-spdx.sh .
+
       - name: Golangci-lint
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
@@ -96,6 +99,37 @@ jobs:
           # every upload.
           skip_validation: true
 
+  # Fuzzing runs a short window per target so a regression in the parsers or
+  # unit conversions shows up without a long CI run.
+  fuzz:
+    name: Fuzz
+    runs-on: ubuntu-latest
+    needs: [changes]
+    if: needs.changes.outputs.src == 'true'
+
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: vevor-weatherbridge-go/go.mod
+
+      - name: Fuzz each target for 15s
+        working-directory: vevor-weatherbridge-go
+        run: |
+          for target in $(go test -list '^Fuzz' ./... | grep '^Fuzz'); do
+            echo "::group::${target}"
+            go test -run='^$' -fuzz="^${target}$" -fuzztime=15s ./... || exit 1
+            echo "::endgroup::"
+          done
+
   # aislop gates the changed files of a PR (failBelow: 100 comes from
   # .aislop/config.yml); push-to-main is covered by the PR run and prek.
   aislop:
@@ -128,7 +162,7 @@ jobs:
   ci-summary:
     name: CI Summary
     runs-on: ubuntu-latest
-    needs: [changes, lint, test, aislop]
+    needs: [changes, lint, test, fuzz, aislop]
     if: always()
 
     steps:
@@ -142,7 +176,7 @@ jobs:
             echo "Skipped: only non-source files changed"
             exit 0
           fi
-          if [ "${{ needs.lint.result }}" != "success" ] || [ "${{ needs.test.result }}" != "success" ]; then
+          if [ "${{ needs.lint.result }}" != "success" ] || [ "${{ needs.test.result }}" != "success" ] || [ "${{ needs.fuzz.result }}" != "success" ]; then
             echo "CI failed"
             exit 1
           fi

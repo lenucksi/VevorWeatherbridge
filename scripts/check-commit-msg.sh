@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Enforce Conventional Commits on the commit message file passed by prek.
 #
 # Uses cocogitto when it is available (devcontainer/CI) and otherwise falls

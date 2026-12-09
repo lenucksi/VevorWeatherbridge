@@ -1,4 +1,5 @@
 #!/usr/bin/with-contenv bashio
+# SPDX-License-Identifier: GPL-3.0-or-later
 # ==============================================================================
 # Home Assistant Add-on: VEVOR Weather Station Bridge (Go)
 # Starts the weather station bridge service
