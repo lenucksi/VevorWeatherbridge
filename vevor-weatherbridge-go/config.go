@@ -42,6 +42,11 @@ type Config struct {
 	DeviceManufacturer string
 	DeviceModel        string
 
+	// Multi-station mode: derive a device per uploader from the WU `ID`
+	// parameter instead of folding every station into one device.
+	MultiStation    bool
+	StationPassword string
+
 	// Timezone
 	Timezone *time.Location
 
@@ -67,6 +72,8 @@ func LoadConfig() *Config {
 		DeviceManufacturer: getEnv("DEVICE_MANUFACTURER", "VEVOR"),
 		DeviceModel:        getEnv("DEVICE_MODEL", "7-in-1 Weather Station"),
 		Units:              strings.ToLower(getEnv("UNITS", "metric")),
+		MultiStation:       getEnvBool("MULTI_STATION", false),
+		StationPassword:    getEnv("STATION_PASSWORD", ""),
 		WUForward:          getEnvBool("WU_FORWARD", false),
 		WUUsername:         getEnv("WU_USERNAME", ""),
 		WUPassword:         getEnv("WU_PASSWORD", ""),
@@ -88,6 +95,10 @@ func LoadConfig() *Config {
 		loc = time.UTC
 	}
 	cfg.Timezone = loc
+
+	if cfg.MultiStation {
+		slog.Info("Multi-station mode enabled", "password_required", cfg.StationPassword != "")
+	}
 
 	// Validate units
 	if cfg.Units != "metric" && cfg.Units != "imperial" {

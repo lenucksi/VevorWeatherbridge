@@ -5,6 +5,19 @@ All notable changes to the VEVOR Weather Station Bridge (Go) will be documented 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.2.4...vevor-weatherbridge-go-v0.3.0) (2026-12-09)
+
+### Features
+
+* multi-station mode: with `multi_station` enabled, the Weather Underground
+  `ID` parameter of an upload becomes the Home Assistant device id, so several
+  uploaders get separate devices and no longer overwrite each other. Uploads
+  without an ID keep landing on the configured device, and with
+  `multi_station` off the behaviour is unchanged, including entity ids
+* optional `station_password`: when set, uploads with a different password are
+  acknowledged with `success` but not published, so unrelated uploaders are
+  ignored without upsetting the station
+
 ## [0.2.4](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.2.3...vevor-weatherbridge-go-v0.2.4) (2026-12-09)
 
 ### Security

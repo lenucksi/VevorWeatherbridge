@@ -24,6 +24,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write        # keyless cosign signing via GitHub OIDC
+      attestations: write    # build provenance attestation
     strategy:
       fail-fast: false
       matrix:
@@ -78,6 +80,7 @@ jobs:
           esac
 
       - name: Build and push Docker image
+        id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./vevor-weatherbridge-go
@@ -90,3 +93,36 @@ jobs:
             VERSION=${{ steps.version.outputs.version }}
           cache-from: type=gha,scope=go-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=go-${{ matrix.arch }}
+
+      # Keyless signing and attestations. Home Assistant's app security rating
+      # does not award points for signed images yet, but its publishing guide
+      # recommends Cosign signatures and the supervisor is expected to follow.
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Sign the published image (keyless)
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ github.repository_owner }}/vevor-weatherbridge-go-${{ matrix.arch }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"
+
+      - name: Generate SBOM for the image
+        uses: anchore/sbom-action@cbc38865ddc58538a945a03d89c790e960422bf2 # v0.24.4
+        with:
+          image: ${{ env.REGISTRY }}/${{ github.repository_owner }}/vevor-weatherbridge-go-${{ matrix.arch }}@${{ steps.build.outputs.digest }}
+          format: cyclonedx-json
+          output-file: sbom-${{ matrix.arch }}.cdx.json
+          upload-artifact: false
+
+      - name: Attest the SBOM against the image
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ github.repository_owner }}/vevor-weatherbridge-go-${{ matrix.arch }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign attest --yes --type cyclonedx --predicate "sbom-${{ matrix.arch }}.cdx.json" "${IMAGE}@${DIGEST}"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ github.repository_owner }}/vevor-weatherbridge-go-${{ matrix.arch }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true

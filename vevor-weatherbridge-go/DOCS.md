@@ -65,6 +65,20 @@ curl -H 'Host: rtupdate.wunderground.com' http://your-ha-ip/health
 | `wu_username` | Weather Underground station ID | "" |
 | `wu_password` | Weather Underground password | "" |
 | `log_level` | Logging level: DEBUG, INFO, WARNING, ERROR | "INFO" |
+| `multi_station` | One Home Assistant device per uploading station, keyed by the upload's `ID` parameter. Off keeps every upload on one device, exactly as before | false |
+| `station_password` | Optional allowlist: when set, only uploads with this `PASSWORD` are published (they are still acknowledged with `success`) | "" |
+
+### Running more than one station
+
+With `multi_station` enabled, each distinct Weather Underground `ID` becomes its
+own Home Assistant device (`Weather Station (<id>)`) with its own sensors and
+history, so two stations no longer overwrite each other. Uploads without an `ID`
+keep landing on the configured `device_name` device, which is also what happens
+when `multi_station` is off.
+
+Set `station_password` if other uploaders on the same network should be ignored:
+matching uploads are published, everything else is answered with `success` and
+dropped. The password is never logged.
 
 ## Sensors
 

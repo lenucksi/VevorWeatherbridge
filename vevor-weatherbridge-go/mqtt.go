@@ -149,38 +149,65 @@ func (m *MQTTClient) IsConnected() bool {
 	return m.connected
 }
 
-// AvailabilityTopic returns the availability topic for this device.
+// AvailabilityTopic returns the availability topic of the configured device.
 func (m *MQTTClient) AvailabilityTopic() string {
-	return fmt.Sprintf("%s/sensor/%s/availability", m.cfg.MQTTPrefix, m.cfg.DeviceID)
+	return m.AvailabilityTopicFor(m.cfg.DeviceID)
 }
 
-// ConfigTopic returns the config topic for a sensor.
+// ConfigTopic returns the config topic for a sensor of the configured device.
 func (m *MQTTClient) ConfigTopic(sensorID string) string {
-	return fmt.Sprintf("%s/sensor/%s_%s/config", m.cfg.MQTTPrefix, m.cfg.DeviceID, sensorID)
+	return m.ConfigTopicFor(m.cfg.DeviceID, sensorID)
 }
 
-// StateTopic returns the state topic for a sensor.
+// StateTopic returns the state topic for a sensor of the configured device.
 func (m *MQTTClient) StateTopic(sensorID string) string {
-	return fmt.Sprintf("%s/sensor/%s_%s/state", m.cfg.MQTTPrefix, m.cfg.DeviceID, sensorID)
+	return m.StateTopicFor(m.cfg.DeviceID, sensorID)
 }
 
-// AttributesTopic returns the attributes topic for a sensor.
+// AttributesTopic returns the attributes topic for a sensor of the configured device.
 func (m *MQTTClient) AttributesTopic(sensorID string) string {
-	return fmt.Sprintf("%s/sensor/%s_%s/attributes", m.cfg.MQTTPrefix, m.cfg.DeviceID, sensorID)
+	return m.AttributesTopicFor(m.cfg.DeviceID, sensorID)
 }
 
-// PublishSensorConfig publishes the discovery config for a sensor.
+// AvailabilityTopicFor returns the availability topic of one station device.
+func (m *MQTTClient) AvailabilityTopicFor(deviceID string) string {
+	return fmt.Sprintf("%s/sensor/%s/availability", m.cfg.MQTTPrefix, deviceID)
+}
+
+// ConfigTopicFor returns the discovery config topic of one station device.
+func (m *MQTTClient) ConfigTopicFor(deviceID, sensorID string) string {
+	return fmt.Sprintf("%s/sensor/%s_%s/config", m.cfg.MQTTPrefix, deviceID, sensorID)
+}
+
+// StateTopicFor returns the state topic of one station device.
+func (m *MQTTClient) StateTopicFor(deviceID, sensorID string) string {
+	return fmt.Sprintf("%s/sensor/%s_%s/state", m.cfg.MQTTPrefix, deviceID, sensorID)
+}
+
+// AttributesTopicFor returns the attributes topic of one station device.
+func (m *MQTTClient) AttributesTopicFor(deviceID, sensorID string) string {
+	return fmt.Sprintf("%s/sensor/%s_%s/attributes", m.cfg.MQTTPrefix, deviceID, sensorID)
+}
+
+// PublishSensorConfig publishes the discovery config for a sensor of the
+// configured device.
 func (m *MQTTClient) PublishSensorConfig(sensor *SensorDefinition) error {
+	return m.PublishSensorConfigFor(m.cfg.DeviceID, m.cfg.DeviceName, sensor)
+}
+
+// PublishSensorConfigFor publishes the discovery config for a sensor of the
+// given station device.
+func (m *MQTTClient) PublishSensorConfigFor(deviceID, deviceName string, sensor *SensorDefinition) error {
 	payload := DiscoveryPayload{
-		Name:                fmt.Sprintf("%s %s", m.cfg.DeviceName, sensor.Name),
-		StateTopic:          m.StateTopic(sensor.ID),
-		UniqueID:            fmt.Sprintf("%s_%s", m.cfg.DeviceID, sensor.ID),
+		Name:                fmt.Sprintf("%s %s", deviceName, sensor.Name),
+		StateTopic:          m.StateTopicFor(deviceID, sensor.ID),
+		UniqueID:            fmt.Sprintf("%s_%s", deviceID, sensor.ID),
 		UnitOfMeasurement:   sensor.GetUnit(m.cfg.IsMetric()),
-		AvailabilityTopic:   m.AvailabilityTopic(),
-		JSONAttributesTopic: m.AttributesTopic(sensor.ID),
+		AvailabilityTopic:   m.AvailabilityTopicFor(deviceID),
+		JSONAttributesTopic: m.AttributesTopicFor(deviceID, sensor.ID),
 		Device: DeviceInfo{
-			Identifiers:  []string{m.cfg.DeviceID},
-			Name:         m.cfg.DeviceName,
+			Identifiers:  []string{deviceID},
+			Name:         deviceName,
 			Manufacturer: m.cfg.DeviceManufacturer,
 			Model:        m.cfg.DeviceModel,
 		},
@@ -216,7 +243,7 @@ func (m *MQTTClient) PublishSensorConfig(sensor *SensorDefinition) error {
 		return fmt.Errorf("failed to marshal config payload: %w", err)
 	}
 
-	topic := m.ConfigTopic(sensor.ID)
+	topic := m.ConfigTopicFor(deviceID, sensor.ID)
 	token := m.client.Publish(topic, 1, true, data)
 	token.Wait()
 	if token.Error() != nil {
@@ -227,9 +254,14 @@ func (m *MQTTClient) PublishSensorConfig(sensor *SensorDefinition) error {
 	return nil
 }
 
-// PublishSensorState publishes the state value for a sensor.
+// PublishSensorState publishes the state value for a sensor of the configured device.
 func (m *MQTTClient) PublishSensorState(sensorID string, value string) error {
-	topic := m.StateTopic(sensorID)
+	return m.PublishSensorStateFor(m.cfg.DeviceID, sensorID, value)
+}
+
+// PublishSensorStateFor publishes the state value for a sensor of one station device.
+func (m *MQTTClient) PublishSensorStateFor(deviceID, sensorID, value string) error {
+	topic := m.StateTopicFor(deviceID, sensorID)
 	token := m.client.Publish(topic, 1, true, value)
 	token.Wait()
 	if token.Error() != nil {
@@ -240,14 +272,19 @@ func (m *MQTTClient) PublishSensorState(sensorID string, value string) error {
 	return nil
 }
 
-// PublishSensorAttributes publishes the attributes for a sensor.
+// PublishSensorAttributes publishes the attributes for a sensor of the configured device.
 func (m *MQTTClient) PublishSensorAttributes(sensorID string, attrs map[string]interface{}) error {
+	return m.PublishSensorAttributesFor(m.cfg.DeviceID, sensorID, attrs)
+}
+
+// PublishSensorAttributesFor publishes the attributes for a sensor of one station device.
+func (m *MQTTClient) PublishSensorAttributesFor(deviceID, sensorID string, attrs map[string]interface{}) error {
 	data, err := json.Marshal(attrs)
 	if err != nil {
 		return fmt.Errorf("failed to marshal attributes: %w", err)
 	}
 
-	topic := m.AttributesTopic(sensorID)
+	topic := m.AttributesTopicFor(deviceID, sensorID)
 	token := m.client.Publish(topic, 1, true, data)
 	token.Wait()
 	if token.Error() != nil {
@@ -255,6 +292,19 @@ func (m *MQTTClient) PublishSensorAttributes(sensorID string, attrs map[string]i
 	}
 
 	slog.Debug("Published sensor attributes", "sensor", sensorID)
+	return nil
+}
+
+// PublishAvailabilityFor marks one station device as online. Discovery configs
+// reference the availability topic, so a device that never receives this would
+// show up as unavailable in Home Assistant.
+func (m *MQTTClient) PublishAvailabilityFor(deviceID string) error {
+	topic := m.AvailabilityTopicFor(deviceID)
+	token := m.client.Publish(topic, 1, true, "online")
+	token.Wait()
+	if token.Error() != nil {
+		return fmt.Errorf("failed to publish availability: %w", token.Error())
+	}
 	return nil
 }
 

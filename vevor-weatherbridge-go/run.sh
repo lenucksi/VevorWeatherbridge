@@ -32,6 +32,8 @@ export UNITS=$(bashio::config 'units')
 export MQTT_PREFIX=$(bashio::config 'mqtt_prefix')
 export TZ=$(bashio::config 'timezone')
 export LOG_LEVEL=$(bashio::config 'log_level')
+export MULTI_STATION=$(bashio::config 'multi_station')
+export STATION_PASSWORD=$(bashio::config 'station_password')
 
 # Generate device ID from device name (lowercase, replace spaces with underscores)
 export DEVICE_ID=$(echo "${DEVICE_NAME}" | tr '[:upper:]' '[:lower:]' | tr ' ' '_')

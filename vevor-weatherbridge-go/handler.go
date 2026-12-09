@@ -21,7 +21,9 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"net/url"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -62,11 +64,58 @@ func NewWeatherHandler(cfg *Config, mqtt *MQTTClient, wu *WUForwarder) *WeatherH
 	}
 }
 
+// stationDevice resolves which Home Assistant device an upload belongs to.
+//
+// In single-station mode (the default) every upload maps to the configured
+// device, so existing installations keep their entity ids and history. In
+// multi-station mode the upload's `ID` parameter names the station; uploads
+// without an ID still land on the configured device. When a station password
+// is configured, uploads with a different password are ignored.
+func (h *WeatherHandler) stationDevice(query url.Values) (deviceID, deviceName string, accepted bool) {
+	if !h.cfg.MultiStation {
+		return h.cfg.DeviceID, h.cfg.DeviceName, true
+	}
+
+	if h.cfg.StationPassword != "" && query.Get("PASSWORD") != h.cfg.StationPassword {
+		return "", "", false
+	}
+
+	id := slugifyStationID(query.Get("ID"))
+	if id == "" {
+		return h.cfg.DeviceID, h.cfg.DeviceName, true
+	}
+	return id, fmt.Sprintf("%s (%s)", h.cfg.DeviceName, id), true
+}
+
+// slugifyStationID turns a Weather Underground station id into a MQTT-safe
+// device id. Empty input yields an empty string (the caller falls back).
+func slugifyStationID(raw string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(strings.TrimSpace(raw)) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			b.WriteRune(r)
+		case r == ' ' || r == '_' || r == '-' || r == '.':
+			b.WriteRune('_')
+		}
+	}
+	return strings.Trim(b.String(), "_")
+}
+
 // ServeHTTP handles the weather station update endpoint.
 func (h *WeatherHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	slog.Debug("Received weather update request", "path", r.URL.Path, "query", r.URL.RawQuery)
 
 	query := r.URL.Query()
+
+	deviceID, deviceName, accepted := h.stationDevice(query)
+	if !accepted {
+		// Unknown uploader: acknowledge so the station keeps its schedule, but
+		// publish nothing and never log the password value.
+		slog.Warn("Ignoring upload from station with unexpected password", "station", query.Get("ID"))
+		_, _ = w.Write([]byte("success"))
+		return
+	}
 
 	var measuredTime string
 	if dateutc := query.Get("dateutc"); dateutc != "" {
@@ -82,57 +131,9 @@ func (h *WeatherHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		measuredTime = time.Now().In(h.cfg.Timezone).Format(time.RFC3339)
 	}
 
-	publishedCount := 0
-	for _, sensor := range SensorDefinitions {
-		rawValue := query.Get(sensor.QueryParam)
-		if rawValue == "" {
-			continue
-		}
+	publishedCount := h.publishSensors(deviceID, deviceName, query, measuredTime)
 
-		// Parse the value
-		value, err := strconv.ParseFloat(rawValue, 64)
-		if err != nil {
-			slog.Warn("Failed to parse sensor value", "sensor", sensor.ID, "value", rawValue, "error", err)
-			continue
-		}
-
-		// Convert value based on sensor type and units
-		convertedValue := h.convertValue(&sensor, value)
-
-		// Format the value for publishing
-		stateValue := h.formatValue(&sensor, convertedValue)
-
-		// Publish sensor config
-		if err := h.mqtt.PublishSensorConfig(&sensor); err != nil {
-			slog.Error("Failed to publish sensor config", "sensor", sensor.ID, "error", err)
-			continue
-		}
-
-		// Publish sensor state
-		if err := h.mqtt.PublishSensorState(sensor.ID, stateValue); err != nil {
-			slog.Error("Failed to publish sensor state", "sensor", sensor.ID, "error", err)
-			continue
-		}
-
-		attrs := map[string]interface{}{
-			"measured_on": measuredTime,
-		}
-
-		// Add cardinal direction for wind direction sensor
-		if sensor.ID == "wind_direction" {
-			attrs["cardinal"] = DegreesToCardinal(value)
-		}
-
-		if err := h.mqtt.PublishSensorAttributes(sensor.ID, attrs); err != nil {
-			slog.Error("Failed to publish sensor attributes", "sensor", sensor.ID, "error", err)
-			continue
-		}
-
-		publishedCount++
-		slog.Debug("Published sensor data", "sensor", sensor.ID, "value", stateValue)
-	}
-
-	slog.Info("Processed weather update", "sensors_published", publishedCount)
+	slog.Info("Processed weather update", "sensors_published", publishedCount, "device", deviceID)
 
 	// Forward to Weather Underground if enabled
 	if h.cfg.WUForward && h.wu != nil {
@@ -143,6 +144,54 @@ func (h *WeatherHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain")
 	w.WriteHeader(http.StatusOK)
 	_, _ = fmt.Fprint(w, "success")
+}
+
+// publishSensors publishes discovery config, state and attributes for every
+// sensor present in the upload and returns how many were published.
+func (h *WeatherHandler) publishSensors(deviceID, deviceName string, query url.Values, measuredTime string) int {
+	// A station device only becomes visible in Home Assistant when its
+	// availability topic carries a value; publish it once per upload.
+	if err := h.mqtt.PublishAvailabilityFor(deviceID); err != nil {
+		slog.Error("Failed to publish availability", "device", deviceID, "error", err)
+	}
+
+	publishedCount := 0
+	for _, sensor := range SensorDefinitions {
+		rawValue := query.Get(sensor.QueryParam)
+		if rawValue == "" {
+			continue
+		}
+
+		value, err := strconv.ParseFloat(rawValue, 64)
+		if err != nil {
+			slog.Warn("Failed to parse sensor value", "sensor", sensor.ID, "value", rawValue, "error", err)
+			continue
+		}
+
+		stateValue := h.formatValue(&sensor, h.convertValue(&sensor, value))
+
+		if err := h.mqtt.PublishSensorConfigFor(deviceID, deviceName, &sensor); err != nil {
+			slog.Error("Failed to publish sensor config", "sensor", sensor.ID, "error", err)
+			continue
+		}
+		if err := h.mqtt.PublishSensorStateFor(deviceID, sensor.ID, stateValue); err != nil {
+			slog.Error("Failed to publish sensor state", "sensor", sensor.ID, "error", err)
+			continue
+		}
+
+		attrs := map[string]interface{}{"measured_on": measuredTime}
+		if sensor.ID == "wind_direction" {
+			attrs["cardinal"] = DegreesToCardinal(value)
+		}
+		if err := h.mqtt.PublishSensorAttributesFor(deviceID, sensor.ID, attrs); err != nil {
+			slog.Error("Failed to publish sensor attributes", "sensor", sensor.ID, "error", err)
+			continue
+		}
+
+		publishedCount++
+		slog.Debug("Published sensor data", "sensor", sensor.ID, "value", stateValue)
+	}
+	return publishedCount
 }
 
 // convertValue applies unit conversion based on sensor type and configured units.
