@@ -1,0 +1,122 @@
+name: Release
+
+# Single source of truth is the version in vevor-weatherbridge-go/config.yaml.
+# This workflow creates the tag and GitHub release only after a version bump
+# landed on main, then builds the images. It never pushes to main and never
+# opens a pull request, so required checks cannot block it.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'vevor-weatherbridge-go/config.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  release:
+    name: Tag and release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      created: ${{ steps.tag.outputs.created }}
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Read version from config.yaml
+        id: version
+        run: |
+          version=$(sed -n 's/^version: *//p' vevor-weatherbridge-go/config.yaml)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check whether the tag already exists
+        id: tag
+        env:
+          TAG: vevor-weatherbridge-go-v${{ steps.version.outputs.version }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            echo "Tag $TAG already exists - nothing to release."
+          else
+            echo "created=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Generate release notes
+        id: cliff
+        if: steps.tag.outputs.created == 'true'
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
+        with:
+          config: cliff.toml
+          args: --unreleased --tag vevor-weatherbridge-go-v${{ steps.version.outputs.version }} -o release-notes.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create tag and GitHub release
+        if: steps.tag.outputs.created == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: vevor-weatherbridge-go-v${{ steps.version.outputs.version }}
+        run: gh release create "$TAG" --title "$TAG" --notes-file release-notes.md --target "$GITHUB_SHA"
+
+  build:
+    name: Build images
+    needs: [release]
+    if: needs.release.outputs.created == 'true' || github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/build-addon.yml
+    permissions:
+      contents: read
+      packages: write
+
+  notice:
+    name: Attach NOTICE
+    needs: [release, build]
+    if: needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: read
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install syft
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+
+      - name: Generate NOTICE.md from the published image
+        env:
+          SYFT_FORMAT_TEMPLATE_PATH: scripts/notice.tmpl
+          SYFT_GOLANG_SEARCH_REMOTE_LICENSES: "true"
+          IMAGE: ${{ env.REGISTRY }}/${{ github.repository_owner }}/vevor-weatherbridge-go-amd64:${{ needs.release.outputs.version }}
+        run: syft "$IMAGE" -q -o template=NOTICE.md
+
+      - name: Upload NOTICE.md to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: vevor-weatherbridge-go-v${{ needs.release.outputs.version }}
+        run: gh release upload "$TAG" NOTICE.md --clobber

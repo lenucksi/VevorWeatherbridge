@@ -1,18 +1,18 @@
 name: Build and Publish Add-ons
 
+# Images are built for releases (release.yml calls this workflow) and for tags
+# pushed by hand. A version bump on main reaches this workflow via release.yml,
+# so there is no separate main-branch trigger.
 on:
   push:
-    branches:
-      - main
     tags:
       - 'v*'
-      - 'vevor-weatherbridge-v*'
       - 'vevor-weatherbridge-go-v*'
   workflow_dispatch:
+  workflow_call:
 
 env:
   REGISTRY: ghcr.io
-  # QUAY_REGISTRY: quay.io  # temporarily disabled — Quay.io service issues
 
 permissions:
   contents: read
@@ -27,58 +27,42 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Must match the arch list in vevor-weatherbridge-go/config.yaml.
         arch: [amd64, aarch64]
     steps:
       - name: Harden the runner
-        uses: step-security/harden-runner@ab7a9404c0f3da075243ca237b5fac12c98deaa5 # v2.19.3
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
       - name: Checkout repository
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Get version from config.yaml
         id: version
         run: |
-          VERSION=$(grep '^version:' vevor-weatherbridge-go/config.yaml | awk '{print $2}')
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          version=$(sed -n 's/^version: *//p' vevor-weatherbridge-go/config.yaml)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@ce360397dd3f832beb865e1373c09c0e9f86d70a # v4
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd # v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to GHCR
-        uses: docker/login-action@4907a6ddec9925e35a0a9e82d7399ccc52663121 # v4.1.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Quay.io temporarily disabled — service issues
-      # - name: Log in to Quay.io
-      #   env:
-      #     QUAY_USER: ${{ secrets.QUAY_USERNAME }}
-      #     QUAY_PASS: ${{ secrets.QUAY_TOKEN }}
-      #   if: env.QUAY_USER != '' && env.QUAY_PASS != ''
-      #   uses: docker/login-action@4907a6ddec9925e35a0a9e82d7399ccc52663121 # v4.1.0
-      #   with:
-      #     registry: ${{ env.QUAY_REGISTRY }}
-      #     username: ${{ secrets.QUAY_USERNAME }}
-      #     password: ${{ secrets.QUAY_TOKEN }}
-
       - name: Extract metadata
         id: meta
-        uses: docker/metadata-action@030e881283bb7a6894de51c315a6bfe6a94e05cf # v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: |
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/vevor-weatherbridge-go-${{ matrix.arch }}
-            # Quay.io temporarily disabled — service issues
-            # ${{ env.QUAY_REGISTRY }}/${{ secrets.QUAY_USERNAME }}/vevor-weatherbridge-go-${{ matrix.arch }}
+          images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/vevor-weatherbridge-go-${{ matrix.arch }}
           tags: |
-            type=ref,event=branch
-            type=ref,event=pr
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}}
@@ -89,29 +73,20 @@ jobs:
         id: arch
         run: |
           case "${{ matrix.arch }}" in
-            amd64)   echo "platform=linux/amd64" >> $GITHUB_OUTPUT ;;
-            aarch64) echo "platform=linux/arm64" >> $GITHUB_OUTPUT ;;
-          esac
-
-      - name: Map HA base image
-        id: base
-        run: |
-          case "${{ matrix.arch }}" in
-            amd64)   echo "image=ghcr.io/home-assistant/amd64-base:3.23" >> $GITHUB_OUTPUT ;;
-            aarch64) echo "image=ghcr.io/home-assistant/aarch64-base:3.23" >> $GITHUB_OUTPUT ;;
+            amd64)   echo "platform=linux/amd64" >> "$GITHUB_OUTPUT" ;;
+            aarch64) echo "platform=linux/arm64" >> "$GITHUB_OUTPUT" ;;
           esac
 
       - name: Build and push Docker image
-        uses: docker/build-push-action@bcafcacb16a39f128d818304e6c9c0c18556b85f # v7.1.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./vevor-weatherbridge-go
           platforms: ${{ steps.arch.outputs.platform }}
-          push: ${{ github.event_name != 'pull_request' }}
+          push: true
           pull: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            BUILD_FROM=${{ steps.base.outputs.image }}
             VERSION=${{ steps.version.outputs.version }}
           cache-from: type=gha,scope=go-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=go-${{ matrix.arch }}

@@ -16,14 +16,9 @@
   "platformAutomerge": true,
   "packageRules": [
     {
-      "matchCategories": ["docker"],
-      "enabled": true
-    },
-    {
       "description": "Docker base images",
       "matchManagers": ["dockerfile"],
       "matchDatasources": ["docker"],
-      "enabled": true,
       "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
       "automerge": true,
       "labels": ["dependencies", "docker"]
@@ -36,10 +31,10 @@
       "labels": ["dependencies", "github-actions"]
     },
     {
-      "description": "Go modules",
+      "description": "Go modules (grouped)",
       "matchManagers": ["gomod"],
-      "enabled": true,
       "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "groupName": "go modules",
       "automerge": true,
       "labels": ["dependencies", "go"]
     }
@@ -47,25 +42,13 @@
   "vulnerabilityAlerts": {
     "labels": ["security"],
     "assignees": ["@lenucksi"],
+    "schedule": ["at any time"],
     "automerge": false
   },
-  "customManagers": [
-    {
-      "description": "Update HA base images from workflow YAML build-args",
-      "customType": "regex",
-      "managerFilePatterns": ["/\\.github/workflows/build-addon\\.yml$/"],
-      "matchStrings": [
-        "echo \"image=(?<depName>ghcr\\.io/home-assistant/[a-z0-9-]+-base):(?<currentValue>\\d+\\.\\d+)\""
-      ],
-      "datasourceTemplate": "docker",
-      "versioningTemplate": "docker"
-    }
-  ],
   "prConcurrentLimit": 5,
   "prCreation": "immediate",
   "prHourlyLimit": 0,
   "configMigration": true,
-  "dependencyDashboard": true,
   "dependencyDashboardTitle": "Dependency Dashboard 🤖",
   "dependencyDashboardHeader": "This dashboard tracks pending dependency updates and provides an overview of the repository's dependency status.",
   "dependencyDashboardFooter": "Managed by Renovate Bot. Updates are checked daily at 04:00 CET.",

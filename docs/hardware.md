@@ -30,7 +30,7 @@ The add-on intercepts the **Weather Underground (WU) upload protocol**, not a sp
 | Battery status of the outdoor unit | The hardware reports it over the 868/915 MHz RF link (and via Tuya data point 123), but **the WU upload protocol has no battery field** — not transmittable |
 | Indoor temperature / humidity | The console measures both, but the WU firmware does not send them in the upload |
 | Soil moisture, lightning, air quality | No such sensors exist in this hardware family |
-| Station web UI in normal operation | The configuration web UI only exists in **AP mode** (hold BARO/− for 3 s → connect to SSID `WWS-XXXXXX` → `http://192.168.1.1`). In normal operation the station runs no server — confirmed by a full TCP/UDP port scan |
+| Station web UI in normal operation | The configuration web UI only exists in **AP mode** (hold BARO/− for 3 s → connect to SSID `WWS-XXXXXX` → `<http://192.168.1.1>`). In normal operation the station runs no server — confirmed by a full TCP/UDP port scan |
 | Tuya / Smart Life app | Officially incompatible with the WU firmware (VEVOR's own product Q&A) |
 | Multiple uploaders | Not supported yet — data from multiple WU uploaders mixes ([#96](https://github.com/lenucksi/VevorWeatherbridge/issues/96)) |
 

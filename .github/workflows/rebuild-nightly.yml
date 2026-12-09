@@ -7,7 +7,6 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  # QUAY_REGISTRY: quay.io  # temporarily disabled — Quay.io service issues
 
 permissions: read-all
 
@@ -22,95 +21,27 @@ jobs:
       needs-updating: ${{ steps.check.outputs.needs-updating }}
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@ab7a9404c0f3da075243ca237b5fac12c98deaa5 # v2.19.3
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
       - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Log in to GHCR
-        uses: docker/login-action@4907a6ddec9925e35a0a9e82d7399ccc52663121 # v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      # Quay.io temporarily disabled — service issues
-      # - name: Log in to Quay.io
-      #   env:
-      #     QUAY_USER: ${{ secrets.QUAY_USERNAME }}
-      #     QUAY_PASS: ${{ secrets.QUAY_TOKEN }}
-      #   if: env.QUAY_USER != '' && env.QUAY_PASS != ''
-      #   uses: docker/login-action@4907a6ddec9925e35a0a9e82d7399ccc52663121 # v4
-      #   with:
-      #     registry: ${{ env.QUAY_REGISTRY }}
-      #     username: ${{ secrets.QUAY_USERNAME }}
-      #     password: ${{ secrets.QUAY_TOKEN }}
 
       - name: Check if base images changed
         id: check
-        uses: lucacome/docker-image-update-checker@3233adf42bb1dddf92f18cf024a8e202dbeaa9b3 # v3.1.0
+        uses: lucacome/docker-image-update-checker@a9613235d22dc951741aef2b6301da8db05ea5f6 # v3.1.3
         with:
-          base-image: ghcr.io/home-assistant/amd64-base:3.23
+          base-image: ghcr.io/home-assistant/base:3.24
           image: ${{ env.REGISTRY }}/${{ github.repository_owner }}/vevor-weatherbridge-go-amd64:latest
           platforms: linux/amd64
-
-  bump-version:
-    name: Bump HA base image version
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      packages: read
-      pull-requests: write
-    outputs:
-      newer: ${{ steps.check-version.outputs.newer }}
-    steps:
-      - name: Harden Runner
-        uses: step-security/harden-runner@ab7a9404c0f3da075243ca237b5fac12c98deaa5 # v2.19.3
-        with:
-          egress-policy: audit
-
-      - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
-
-      - name: Log in to GHCR
-        uses: docker/login-action@4907a6ddec9925e35a0a9e82d7399ccc52663121 # v4
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Check for newer HA base version
-        id: check-version
-        run: ./scripts/check-ha-base-version.sh 3.23 >> "$GITHUB_OUTPUT"
-
-      - name: Update base image references
-        if: steps.check-version.outputs.newer == 'true'
-        run: |
-          NEW="${{ steps.check-version.outputs.version }}"
-          sed -i "s|\(home-assistant/[a-z]*-base:\)3\.[0-9]*|\1$NEW|g" \
-            .github/workflows/*.yml \
-            vevor-weatherbridge-go/Dockerfile
-
-      - name: Create/update PR
-        if: steps.check-version.outputs.newer == 'true'
-        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          commit-message: "chore: bump HA base image to ${{ steps.check-version.outputs.version }}"
-          branch: ha-base-version-bump
-          title: "chore(deps): bump HA base image to ${{ steps.check-version.outputs.version }}"
-          body: |
-            Automated by the [Nightly Rebuild](${{ github.server_url }}/${{ github.repository }}/actions/workflows/rebuild-nightly.yml) workflow.
-
-            Updates all HA base image references from `3.23` → `${{ steps.check-version.outputs.version }}` in:
-            - `.github/workflows/build-addon.yml`
-            - `.github/workflows/rebuild-nightly.yml`
-            - `.github/workflows/security-supply-chain.yml`
-            - `vevor-weatherbridge-go/Dockerfile`
-          labels: dependencies,automated
-          delete-branch-on-merge: true
 
   rebuild:
     name: Rebuild all architectures
@@ -126,62 +57,42 @@ jobs:
         arch: [amd64, aarch64]
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@ab7a9404c0f3da075243ca237b5fac12c98deaa5 # v2.19.3
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
       - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Get version
         id: version
         run: |
-          VERSION=$(grep '^version:' vevor-weatherbridge-go/config.yaml | awk '{print $2}')
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          version=$(sed -n 's/^version: *//p' vevor-weatherbridge-go/config.yaml)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@ce360397dd3f832beb865e1373c09c0e9f86d70a # v4
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd # v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to GHCR
-        uses: docker/login-action@4907a6ddec9925e35a0a9e82d7399ccc52663121 # v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Quay.io temporarily disabled — service issues
-      # - name: Log in to Quay.io
-      #   env:
-      #     QUAY_USER: ${{ secrets.QUAY_USERNAME }}
-      #     QUAY_PASS: ${{ secrets.QUAY_TOKEN }}
-      #   if: env.QUAY_USER != '' && env.QUAY_PASS != ''
-      #   uses: docker/login-action@4907a6ddec9925e35a0a9e82d7399ccc52663121 # v4
-      #   with:
-      #     registry: ${{ env.QUAY_REGISTRY }}
-      #     username: ${{ secrets.QUAY_USERNAME }}
-      #     password: ${{ secrets.QUAY_TOKEN }}
-
       - name: Map architecture
         id: arch
         run: |
           case "${{ matrix.arch }}" in
-            amd64)   echo "platform=linux/amd64" >> $GITHUB_OUTPUT ;;
-            aarch64) echo "platform=linux/arm64" >> $GITHUB_OUTPUT ;;
-          esac
-
-      - name: Map HA base image
-        id: base
-        run: |
-          case "${{ matrix.arch }}" in
-            amd64)   echo "image=ghcr.io/home-assistant/amd64-base:3.23" >> $GITHUB_OUTPUT ;;
-            aarch64) echo "image=ghcr.io/home-assistant/aarch64-base:3.23" >> $GITHUB_OUTPUT ;;
+            amd64)   echo "platform=linux/amd64" >> "$GITHUB_OUTPUT" ;;
+            aarch64) echo "platform=linux/arm64" >> "$GITHUB_OUTPUT" ;;
           esac
 
       - name: Build and push to GHCR
-        uses: docker/build-push-action@bcafcacb16a39f128d818304e6c9c0c18556b85f # v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./vevor-weatherbridge-go
           platforms: ${{ steps.arch.outputs.platform }}
@@ -195,23 +106,6 @@ jobs:
             org.opencontainers.image.version=${{ steps.version.outputs.version }}
             org.opencontainers.image.revision=${{ github.sha }}
           build-args: |
-            BUILD_FROM=${{ steps.base.outputs.image }}
             VERSION=${{ steps.version.outputs.version }}
-
-      # Quay.io temporarily disabled — service issues
-      # - name: Push to Quay.io
-      #   env:
-      #     QUAY_USER: ${{ secrets.QUAY_USERNAME }}
-      #     QUAY_PASS: ${{ secrets.QUAY_TOKEN }}
-      #   if: env.QUAY_USER != '' && env.QUAY_PASS != ''
-      #   run: |
-      #     docker buildx build \
-      #       --context ./vevor-weatherbridge-go \
-      #       --platform ${{ steps.arch.outputs.platform }} \
-      #       --pull --no-cache \
-      #       --push \
-      #       --tag ${{ env.QUAY_REGISTRY }}/${{ secrets.QUAY_USERNAME }}/vevor-weatherbridge-go-${{ matrix.arch }}:${{ steps.version.outputs.version }} \
-      #       --tag ${{ env.QUAY_REGISTRY }}/${{ secrets.QUAY_USERNAME }}/vevor-weatherbridge-go-${{ matrix.arch }}:latest \
-      #       --build-arg BUILD_FROM=${{ steps.base.outputs.image }} \
-      #       --build-arg VERSION=${{ steps.version.outputs.version }}
-      #       .
+          cache-from: type=gha,scope=go-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=go-${{ matrix.arch }}
