@@ -2,218 +2,27 @@
 
 [![CI](https://github.com/lenucksi/VevorWeatherbridge/actions/workflows/ci.yml/badge.svg)](https://github.com/lenucksi/VevorWeatherbridge/actions/workflows/ci.yml)
 
-A **Home Assistant Add-on** that intercepts weather data from VEVOR 7-in-1 Wi-Fi weather stations (or any station using Weather Underground format) and forwards it to Home Assistant via **MQTT Discovery**.
+Your 7-in-1 weather station already uploads to Weather Underground. This **Home Assistant add-on** catches that upload on your LAN and turns it into **MQTT-discovery sensors** — no extra hardware, no cloud dependency, no reconfiguration of the station beyond one DNS entry.
 
-## Important
+It works with the hardware behind many brand names (VEVOR and other rebadged versions): the underlying station is OEM hardware from Fujian Youtong, and every branded variant speaks the same Weather Underground protocol. See [Hardware & Compatibility](docs/hardware.md).
 
-No support or guarantees for function, safety or security of any sorts.
-Expect that this software will kill your dog and eat it.
+## What it does
 
-It is explicitly forbidden to use it for any purpose that would be, direct or indirectly, be connected to anything that would be related to safety or security of building, entity, machinery, human life, etc. You have been warned.
+- **Intercepts** the station's `rtupdate.wunderground.com` upload via a DNS redirect
+- **Publishes** 11 sensors + a 16-point compass attribute via MQTT auto-discovery, all grouped under one device
+- **Optionally forwards** to real Weather Underground (`wu_forward`) — your existing WU feed keeps working
 
-## Features
+Honest limits:
 
-- **Home Assistant Add-on**: One-click installation from add-on repository
-- **MQTT Auto-Discovery**: Sensors automatically appear in Home Assistant
-- **Device Grouping**: All sensors grouped under one weather station device
-- **Unit Conversion**: Metric or imperial units
-- **16-Point Compass Rose**: Wind direction with cardinal directions (N, NNE, NE, etc.)
-- **Weather Underground Forwarding**: Optional - keep uploading to WU while also using locally
-- **Multi-Architecture**: amd64, armv7, aarch64, armhf, i386
-- **Auto MQTT Detection**: Works automatically with HA's Mosquitto broker
+- Works on **Home Assistant OS / Supervised** only (add-on, not Docker Compose)
+- **One station per bridge instance** — multi-station is not supported yet ([#96](https://github.com/lenucksi/VevorWeatherbridge/issues/96))
+- Requires **port 80** and a DNS redirect on your network (see [Network Setup](#network-setup))
 
-## Quick Start
+## Status
 
-### Prerequisites
+Works as-is; maintenance is sporadic. No support or guarantees — see the disclaimer at the bottom. GPL-3.0.
 
-1. **Home Assistant OS** or **Home Assistant Supervised**
-2. **MQTT Broker** - [Mosquitto broker add-on](https://github.com/home-assistant/addons/tree/master/mosquitto) recommended
-3. **DNS Redirect** - Pi-hole, router DNS override, or similar
-4. **Port 80 Access** - Via [Traefik reverse proxy](#traefik-reverse-proxy-setup-recommended) or direct port mapping
-
-### Installation
-
-1. **Add the repository** to Home Assistant:
-   - Go to **Settings** → **Add-ons** → **Add-on Store**
-   - Click **⋮** (top right) → **Repositories**
-   - Add: `https://github.com/lenucksi/VevorWeatherbridge`
-
-2. **Install** "VEVOR Weather Station Bridge"
-
-3. **Configure** the add-on (see [Configuration](#configuration))
-
-4. **Set up port 80** access (see [Traefik Reverse Proxy Setup](#traefik-reverse-proxy-setup-recommended))
-
-5. **Configure DNS redirect** (see [DNS Setup](#dns-setup))
-
-6. **Start** the add-on
-
-## Configuration
-
-### Basic Options
-
-```yaml
-device_name: "Weather Station"
-device_manufacturer: "VEVOR"
-device_model: "7-in-1 Weather Station"
-units: "metric"
-timezone: "Europe/Berlin"
-log_level: "INFO"
-```
-
-### MQTT Options
-
-Leave empty for auto-detection (recommended with Mosquitto add-on):
-
-```yaml
-mqtt_host: ""
-mqtt_port: 1883
-mqtt_user: ""
-mqtt_password: ""
-mqtt_prefix: "homeassistant"
-```
-
-### Weather Underground Forwarding (Optional)
-
-```yaml
-wu_forward: true
-wu_username: "YOUR_STATION_ID"
-wu_password: "YOUR_STATION_KEY"
-```
-
-## Network Setup
-
-### Traefik Reverse Proxy Setup (Recommended)
-
-The weather station uploads to `rtupdate.wunderground.com` over **plain HTTP on port 80** and cannot follow an HTTPS redirect. Route that traffic through a reverse proxy that matches on the `Host` header, so other services can use ports 80/443 at the same time.
-
-The reference setup for this add-on uses the [Traefik app](https://github.com/boomam/home-assistant-addons) with the **file provider**: every route is a small YAML file, changes hot-reload without restarting the app, and the dashboard is available through the Home Assistant sidebar (Ingress).
-
-> **Important:** Never redirect `rtupdate.wunderground.com` to HTTPS. The station only speaks plain HTTP; a 301/308 silently breaks the uploads.
-
-#### Step 1: Install the Traefik app
-
-1. Add the repository:
-   - **Settings** → **Apps** → **App Store** → **⋮** → **Repositories**
-   - Add: `https://github.com/boomam/home-assistant-addons`
-
-2. Install **Traefik**. It binds port `80` (and optionally `443`). Stop or remap any other app that already occupies these ports (for example Nginx Proxy Manager).
-
-3. Keep the default `dynamic_configuration_path` (`/config/traefik/`) or point it to your own directory.
-
-#### Step 2: Disable the app's automatic HTTP to HTTPS redirect
-
-The static configuration shipped with the app redirects **all** HTTP traffic on the `web` entrypoint to HTTPS, which would break the station. Use the app option `custom_config.use_config_file` and provide your own static file (for example `/config/traefik/traefik.yaml`) without the redirect:
-
-```yaml
-entryPoints:
-  web:
-    address: ":80"
-  websecure:
-    address: ":443"
-
-api:
-  dashboard: true
-  insecure: true
-
-providers:
-  file:
-    directory: "/config/traefik/dynamic"
-```
-
-#### Step 3: Add the route (dynamic configuration)
-
-Create `vevor.yml` inside the dynamic directory watched by the file provider (for example `/config/traefik/dynamic/vevor.yml`):
-
-```yaml
-http:
-  routers:
-    vevor-weather:
-      rule: "Host(`rtupdate.wunderground.com`)"
-      entryPoints:
-        - web          # plain HTTP only - no HTTPS redirect
-      service: vevor-weather
-  services:
-    vevor-weather:
-      loadBalancer:
-        servers:
-          # Host gateway of the Home Assistant OS network + the host port
-          # configured for this add-on (see the app's Network section).
-          - url: "http://172.30.32.1:8098"
-```
-
-Adapt the port to the one you configured: the add-on listens on container port `80` and publishes it as a host port (default `8098`).
-
-#### Step 4: Verify
-
-```bash
-curl -H 'Host: rtupdate.wunderground.com' http://your-ha-ip/health
-# Expected: OK
-```
-
-Notes:
-
-- HTTPS for other hostnames can use any ACME server Traefik supports, including an internal CA such as [step-ca](https://smallstep.com/docs/step-ca/): configure `certificatesResolvers.<name>.acme.caServer` in the static file and make the ACME server's root CA trusted by the app (for example via the app option `env_vars` with `SSL_CERT_FILE=/config/<root-ca>.pem`).
-- If Home Assistant itself runs behind this proxy under its own hostname, enable **Settings → System → Network → HTTP server → Trust X-Forwarded-For** and add the proxy network (`172.30.32.0/23` for Home Assistant OS apps) under **Trusted proxies**. The driver does not need this: the bridge only accepts the weather upload.
-- Traefik's plain HTTP dashboard port (usually `8080`) can be unpublished from the app's **Network** settings if the dashboard should only be reachable through the Home Assistant Ingress.
-
-#### Alternative: Direct Port Mapping
-
-Instead of a reverse proxy you can map port 80 directly to this add-on. This is simple, but port 80 is then blocked for everything else (including Home Assistant's emulated Hue).
-
-```yaml
-# Network configuration
-ports:
-  80/tcp: 80  # Direct mapping instead of the default host port
-```
-
-#### Alternative: Nginx Proxy Manager (legacy)
-
-Nginx Proxy Manager still works, but its configuration lives in a database-backed UI (no YAML hot-reload) and it cannot use a custom ACME server. If you already run it: create a proxy host for `rtupdate.wunderground.com` with scheme `http`, forward host `172.30.32.1` and the add-on's host port, and make sure that host does **not** force an HTTPS redirect.
-
-### DNS Setup
-
-The weather station connects to `rtupdate.wunderground.com`. You must redirect this domain to your Home Assistant IP.
-
-#### Using Pi-hole (Recommended)
-
-1. Go to **Local DNS** → **DNS Records**
-2. Add record:
-   - **Domain**: `rtupdate.wunderground.com`
-   - **IP**: Your Home Assistant IP (e.g., `192.168.1.50`)
-
-#### Using AdGuard Home
-
-```yaml
-# In AdGuard Home DNS rewrites
-- domain: rtupdate.wunderground.com
-  answer: 192.168.1.50
-```
-
-#### Using Router DNS
-
-Most routers have a "Local DNS" or "DNS Override" feature:
-
-1. Find DNS settings in your router admin
-2. Add: `rtupdate.wunderground.com` → `192.168.1.50`
-
-#### Verify DNS Setup
-
-```bash
-# Should return your Home Assistant IP
-nslookup rtupdate.wunderground.com
-```
-
-### Weather Station Configuration
-
-On your VEVOR weather station:
-
-1. Open the weather station app (WS View or similar)
-2. Enable **Weather Underground** uploads
-3. Enter any Station ID and Key (these are captured but optional)
-4. The DNS redirect will route traffic to your local add-on
-
-## Sensors Created
+## What you get
 
 All sensors appear under a single device in Home Assistant:
 
@@ -225,28 +34,129 @@ All sensors appear under a single device in Home Assistant:
 | Barometric Pressure | `pressure` | hPa | inHg |
 | Wind Speed | `wind_speed` | km/h | mph |
 | Wind Gust Speed | `wind_speed` | km/h | mph |
-| Wind Direction | - | ° | ° |
+| Wind Direction | - | ° (with `cardinal` attribute, 16-point) | ° |
 | Rainfall (hourly) | `precipitation` | mm | in |
 | Daily Rainfall | `precipitation` | mm | in |
 | UV Index | - | index | index |
 | Solar Radiation | `irradiance` | W/m² | W/m² |
 
-### Wind Direction Cardinal Attribute
-
-The Wind Direction sensor includes a `cardinal` attribute with the 16-point compass direction:
+The Wind Direction sensor carries a `cardinal` attribute:
 
 ```yaml
-# Example sensor attributes
 state: 225
 cardinal: "SW"
 measured_on: "2024-01-15T14:30:00+01:00"
 ```
 
-## Dashboard Examples
+## Quick Start
 
-### Windrose Card
+Prerequisites:
 
-For wind visualization, install the [Lovelace Windrose Card](https://github.com/aukedejong/lovelace-windrose-card) via HACS:
+1. **Home Assistant OS** or **Supervised**
+2. **MQTT broker** — [Mosquitto broker add-on](https://github.com/home-assistant/addons/tree/master/mosquitto) recommended
+3. **DNS redirect** for `rtupdate.wunderground.com` (Pi-hole, router, or similar)
+4. **Port 80** — via reverse proxy (recommended) or direct mapping
+
+Install:
+
+1. **Add-on Store** → **⋮** → **Repositories** → add `<https://github.com/lenucksi/VevorWeatherbridge>`
+2. **Install** "VEVOR Weather Station Bridge"
+3. **Configure** options (defaults work with Mosquitto; see [DOCS.md](vevor-weatherbridge-go/DOCS.md) for every option)
+4. **Set up port 80** (see [Network Setup](#network-setup))
+5. **Configure DNS redirect** (see [DNS Setup](#dns-setup))
+6. **Start** the add-on
+
+After the station's first upload (it pushes every ~65–90 s), the sensors appear under one device in HA. Verify:
+
+```bash
+curl -H 'Host: rtupdate.wunderground.com' http://your-ha-ip/health
+# Expected: OK
+```
+
+## Network Setup
+
+### Traefik reverse proxy (recommended)
+
+The station uploads to `rtupdate.wunderground.com` over **plain HTTP on port 80** and cannot follow an HTTPS redirect. Route that traffic through a reverse proxy that matches on the `Host` header, so other services can use ports 80/443 at the same time.
+
+The reference setup uses the [Traefik app](https://github.com/boomam/home-assistant-addons) with the **file provider**: every route is a small YAML file, changes hot-reload, and the dashboard is available via the HA sidebar (Ingress).
+
+> Never redirect `rtupdate.wunderground.com` to HTTPS — a 301/308 silently breaks the uploads.
+
+1. Add the repo `https://github.com/boomam/home-assistant-addons` under **Settings → Apps → App Store**, install **Traefik** (binds port `80`; stop or remap anything else on that port).
+2. Disable the app's automatic HTTP→HTTPS redirect: set `custom_config.use_config_file` and provide your own static file:
+
+   ```yaml
+   entryPoints:
+     web:
+       address: ":80"
+     websecure:
+       address: ":443"
+   api:
+     dashboard: true
+     insecure: true
+   providers:
+     file:
+       directory: "/config/traefik/dynamic"
+   ```
+
+3. Add the route, e.g. `/config/traefik/dynamic/vevor.yml`:
+
+   ```yaml
+   http:
+     routers:
+       vevor-weather:
+         rule: "Host(`rtupdate.wunderground.com`)"
+         entryPoints:
+           - web        # plain HTTP only
+         service: vevor-weather
+     services:
+       vevor-weather:
+         loadBalancer:
+           servers:
+             # HA OS host gateway + the add-on's published host port
+             - url: "http://172.30.32.1:8098"
+   ```
+
+   The add-on listens on container port `80`, published as host port `8098` by default — adapt if you changed it.
+
+4. Verify with the `curl` command from [Quick Start](#quick-start).
+
+Notes:
+
+- HTTPS for other hostnames can use any ACME server Traefik supports, including an internal CA such as [step-ca](https://smallstep.com/docs/step-ca/) (`certificatesResolvers.<name>.acme.caServer`, root CA trusted by the app).
+- If HA itself runs behind this proxy, enable **Settings → System → Network → HTTP server → Trust X-Forwarded-For** and add the proxy network under Trusted proxies. The bridge itself does not need this.
+- Traefik's plain HTTP dashboard port (`8080`) can be unpublished if you only use the Ingress dashboard.
+
+### Other ways to get port 80
+
+- **Direct port mapping** — map port 80 straight to the add-on. Simple, but blocks port 80 for everything else (including emulated Hue): `ports: { "80/tcp": 80 }`
+- **Nginx Proxy Manager** (legacy) — works, but database-backed UI and no custom ACME server. Create a proxy host for `rtupdate.wunderground.com`, scheme `http`, forward to `172.30.32.1` + the add-on's host port, and make sure it does **not** force HTTPS.
+
+### DNS Setup
+
+Redirect `rtupdate.wunderground.com` to your Home Assistant IP:
+
+| Where | How |
+|---|---|
+| **Pi-hole** | Local DNS → DNS Records → `rtupdate.wunderground.com` → your HA IP |
+| **AdGuard Home** | DNS rewrites → `rtupdate.wunderground.com` → your HA IP |
+| **Router** | Local DNS / DNS Override → same entry |
+
+Verify: `nslookup rtupdate.wunderground.com` should return your HA IP.
+
+### Weather station configuration
+
+On the station itself (AP-mode web UI, see [hardware docs](docs/hardware.md)):
+
+1. Hold **BARO/−** for 3 s until the display shows `AP`, connect to SSID `WWS-XXXXXX`, open `<http://192.168.1.1>`
+2. Enter your Wi-Fi credentials
+3. Enable **Weather Underground** upload, enter any Station ID/Key (captured but ignored by this add-on)
+4. Apply — the DNS redirect then routes the traffic to your local add-on
+
+## Dashboard & Automation Examples
+
+**Windrose card** (install [Lovelace Windrose Card](https://github.com/aukedejong/lovelace-windrose-card) via HACS):
 
 ```yaml
 type: custom:windrose-card
@@ -262,18 +172,7 @@ wind_direction_count: 16
 center_calm_percentage: true
 ```
 
-See [vevor-weatherbridge/lovelace-windrose-example.yaml](vevor-weatherbridge/lovelace-windrose-example.yaml) for a complete example.
-
-### Weather Card
-
-```yaml
-type: weather-forecast
-entity: weather.home  # Your weather entity
-show_current: true
-show_forecast: false
-```
-
-### Sensor Cards
+**Sensor card:**
 
 ```yaml
 type: entities
@@ -286,9 +185,7 @@ entities:
   - entity: sensor.weather_station_wind_direction
 ```
 
-## Automation Examples
-
-### High Wind Alert
+**High wind alert:**
 
 ```yaml
 automation:
@@ -304,7 +201,7 @@ automation:
           message: "Wind gusts exceeding 50 km/h!"
 ```
 
-### Rain Detected
+**Rain detected:**
 
 ```yaml
 automation:
@@ -321,131 +218,78 @@ automation:
 
 ## Troubleshooting
 
-### No Data Received
+### No data received
 
-1. **Check DNS redirect**:
+1. Check the DNS redirect:
 
    ```bash
    nslookup rtupdate.wunderground.com
    # Should return your HA IP
    ```
 
-2. **Check the reverse proxy** (if using):
-   - Verify the route matches `Host: rtupdate.wunderground.com` and does **not** redirect to HTTPS
-   - Check the proxy's access log for incoming requests
-
-3. **Check add-on logs**:
-   - Settings → Add-ons → VEVOR Weather Station Bridge → Log
-
-4. **Verify port is accessible**:
+2. Check the reverse proxy (if using): route must match `Host: rtupdate.wunderground.com` and must **not** redirect to HTTPS; check its access log for requests.
+3. Check the add-on log: Settings → Add-ons → VEVOR Weather Station Bridge → Log.
+4. Verify the port is reachable:
 
    ```bash
    curl http://your-ha-ip:8098/health
-   # Should return "OK" (add-on running plus MQTT connected)
+   # "OK" = add-on running and MQTT connected
    ```
 
-### MQTT Connection Failed
+### MQTT connection failed
 
-1. Ensure Mosquitto broker add-on is running
-2. Check MQTT credentials if using external broker
+1. Ensure the Mosquitto broker add-on is running
+2. Check MQTT credentials if using an external broker
 3. Restart both Mosquitto and this add-on
 
-### Sensors Not Appearing
+### Sensors not appearing
 
-1. Verify MQTT integration is configured
-2. Check MQTT for discovery messages:
-   - Developer Tools → MQTT → Listen to `homeassistant/sensor/#`
-3. Wait 1-2 minutes for auto-discovery
+1. Verify the MQTT integration is configured
+2. Listen for discovery messages: Developer Tools → MQTT → `homeassistant/sensor/#`
+3. Wait 1–2 minutes for auto-discovery
 4. Restart Home Assistant if needed
 
 ## Architecture
 
-```text
-┌─────────────────────┐
-│   Weather Station   │
-│    (VEVOR 7-in-1)   │
-└──────────┬──────────┘
-           │ HTTP POST to rtupdate.wunderground.com
-           ▼
-┌─────────────────────┐
-│   DNS Redirect      │
-│   (Pi-hole/Router)  │
-└──────────┬──────────┘
-           │ Redirected to Home Assistant IP
-           ▼
-┌─────────────────────────────────────────────────────┐
-│                 Home Assistant                       │
-│  ┌───────────────────────────────────────────────┐  │
-│  │       Traefik (port 80, Host routing)         │  │
-│  └───────────────────┬───────────────────────────┘  │
-│                      │ Proxy to host port 8098       │
-│  ┌───────────────────▼───────────────────────────┐  │
-│  │     VevorWeatherbridge Add-on (port 8099)     │  │
-│  └───────────────────┬───────────────────────────┘  │
-│                      │ MQTT Publish                  │
-│  ┌───────────────────▼───────────────────────────┐  │
-│  │          Mosquitto Broker Add-on              │  │
-│  └───────────────────┬───────────────────────────┘  │
-│                      │ MQTT Discovery                │
-│  ┌───────────────────▼───────────────────────────┐  │
-│  │          Home Assistant Core                  │  │
-│  │          (Sensors & Entities)                 │  │
-│  └───────────────────────────────────────────────┘  │
-└─────────────────────────────────────────────────────┘
-           │
-           │ Optional: WU Forward
-           ▼
-┌─────────────────────┐
-│  Weather Underground│
-│  (rtupdate.wunder..│
-│   ground.com)       │
-└─────────────────────┘
+```mermaid
+flowchart LR
+    A["Weather station<br/>(OEM Fujian Youtong 7-in-1,<br/>any brand name)"] -->|"HTTP POST port 80<br/>rtupdate.wunderground.com"| B["DNS redirect<br/>(Pi-hole / router)"]
+    B -->|"resolves to HA IP"| C["Traefik<br/>port 80, Host routing"]
+    C -->|"proxy to host port 8098"| D["VevorWeatherbridge add-on"]
+    D -->|"MQTT publish + discovery"| E["Mosquitto broker"]
+    E -->|"entities under one device"| F["Home Assistant Core"]
+    D -.->|"wu_forward:<br/>real IP via 8.8.8.8"| G["Weather Underground"]
 ```
 
-## Related Projects & Links
+## Hardware & Compatibility
 
-### Home Assistant Add-ons
+The station behind the VEVOR label (and other brand names) is OEM hardware from Fujian Youtong — model families YT60231/YT60234 with WU-firmware. Tuya/Smart-Life variants (YT60307/YT60311) cannot send WU uploads. Battery status, indoor temp/humidity, and soil/lightning sensors are **not** available via the WU protocol. Details, field table, and sources: [docs/hardware.md](docs/hardware.md).
 
-- [Mosquitto Broker](https://github.com/home-assistant/addons/tree/master/mosquitto) - MQTT broker for Home Assistant
-- [Traefik for Home Assistant OS](https://github.com/boomam/home-assistant-addons) - Reverse proxy with YAML hot-reload and Ingress dashboard
+## Alternatives
 
-### Visualization
-
-- [Lovelace Windrose Card](https://github.com/aukedejong/lovelace-windrose-card) - Wind direction visualization
-
-### Documentation
-
-- [Home Assistant MQTT Discovery](https://www.home-assistant.io/integrations/mqtt/#mqtt-discovery)
-- [Traefik documentation](https://doc.traefik.io/traefik/)
-- [Add-on Documentation](vevor-weatherbridge-go/DOCS.md)
+| If you want… | Use |
+|---|---|
+| Forecast data and a real `weather.*` entity | [HA Weather Underground integration](https://www.home-assistant.io/integrations/weather_underground) (pulls from the WU cloud API; combinable with this add-on) |
+| An Ecowitt-protocol gateway (GW2000/GW1200…) | [ecowitt2mqtt](https://www.home-assistant.io/integrations/ecowitt) — different protocol, not interchangeable |
+| RF-only reception without the station's Wi-Fi | [rtl_433](https://github.com/merbanan/rtl_433) (Protocol 263) with an SDR — extra hardware |
+| An existing WeeWX setup | [weewx-interceptor](https://github.com/whorfin/weewx-interceptor) |
 
 ## Development
 
-### Project Structure
+```bash
+go test ./...         # tests
+golangci-lint run     # lint + security
+go build ./...        # builds the single binary (vevor-weatherbridge-go/main.go)
+```
 
-### Running Tests
+Pre-commit hooks via [prek](prek.toml) (`go fmt`, lint, hadolint on the Dockerfile).
 
-### Code Quality
+## License & Credits
 
-## License
-
-## Acknowledgements
-
-- Original Weather Underground relay script inspiration by [@vlovmx](https://github.com/vlovmx)
-- Python rewrite and containerization by C9H13NO3-dev
-- Home Assistant Add-on framework by the Home Assistant team
-- Community contributions and feedback
+Licensed under [GPL-3.0](LICENSE). Based on the Python [VevorWeatherbridge](https://github.com/C9H13NO3-dev/VevorWeatherbridge) by C9H13NO3-dev (CC0 origin) and an original relay script idea by [@vlovmx](https://github.com/vlovmx). Add-on framework by the Home Assistant team.
 
 ---
 
-**Questions or issues?** [Open an issue](https://github.com/lenucksi/VevorWeatherbridge/issues)
+**Questions or issues?** [Open an issue](https://github.com/lenucksi/VevorWeatherbridge/issues) · Security: [SECURITY.md](.github/SECURITY.md)
 
-## Star History
-
-<a href="https://www.star-history.com/?repos=lenucksi%2FVevorWeatherbridge&type=date&logscale&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=lenucksi/VevorWeatherbridge&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=lenucksi/VevorWeatherbridge&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=lenucksi/VevorWeatherbridge&type=date&legend=top-left" />
- </picture>
-</a>
+*Provided without support or guarantee of any kind. Do not use this for anything related to the safety or security of buildings, machinery, or human life.*

@@ -112,12 +112,7 @@ The add-on uses Google DNS (8.8.8.8) to resolve the real Weather Underground IP,
 
 ## Differences from Python Version
 
-This Go implementation offers:
-
-- **Smaller image size**: ~15 MB vs ~150 MB for Python
-- **Lower memory usage**: ~5 MB vs ~50 MB
-- **Faster startup**: Nearly instant vs 2-3 seconds
-- **Single binary**: No Python runtime or dependencies
+This Go implementation is a single static binary — no Python runtime or pip dependencies. It is the version packaged as this add-on.
 
 Both versions produce identical MQTT messages and are fully compatible.
 
@@ -144,4 +139,4 @@ The add-on exposes a health endpoint at `/health` which returns:
 
 ## Support
 
-Report issues at: <https://github.com/lenucksi/VevorWeatherbridge>
+No support or guarantees. Report issues (with logs and what you already checked) at: <https://github.com/lenucksi/VevorWeatherbridge/issues>
