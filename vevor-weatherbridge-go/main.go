@@ -27,10 +27,8 @@ import (
 )
 
 func main() {
-	// Load configuration
 	cfg := LoadConfig()
 
-	// Setup structured logging
 	logHandler := slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
 		Level: cfg.LogLevel,
 	})
@@ -60,10 +58,8 @@ func main() {
 		wuForwarder = NewWUForwarder(cfg)
 	}
 
-	// Create HTTP handler
 	handler := NewWeatherHandler(cfg, mqttClient, wuForwarder)
 
-	// Setup HTTP server
 	mux := http.NewServeMux()
 	mux.Handle("/weatherstation/updateweatherstation.php", handler)
 
@@ -86,7 +82,6 @@ func main() {
 		IdleTimeout:  60 * time.Second,
 	}
 
-	// Start server in goroutine
 	go func() {
 		slog.Info("HTTP server starting", "addr", server.Addr)
 		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {

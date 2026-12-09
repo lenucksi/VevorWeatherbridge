@@ -52,7 +52,6 @@ func NewWUForwarder(cfg *Config) *WUForwarder {
 		},
 	}
 
-	// Create HTTP client with timeout
 	client := &http.Client{
 		Timeout: 5 * time.Second,
 		Transport: &http.Transport{
@@ -99,10 +98,8 @@ func (w *WUForwarder) Forward(params url.Values) {
 		forwardParams.Set("PASSWORD", w.cfg.WUPassword)
 	}
 
-	// Build the request URL using the resolved IP
 	wuURL := fmt.Sprintf("http://%s%s?%s", wuIP, WUPath, forwardParams.Encode())
 
-	// Create request with Host header for virtual hosting
 	req, err := http.NewRequest("GET", wuURL, nil)
 	if err != nil {
 		slog.Error("Failed to create WU request", "error", err)

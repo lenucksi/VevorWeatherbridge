@@ -66,13 +66,10 @@ func NewWeatherHandler(cfg *Config, mqtt *MQTTClient, wu *WUForwarder) *WeatherH
 func (h *WeatherHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	slog.Debug("Received weather update request", "path", r.URL.Path, "query", r.URL.RawQuery)
 
-	// Parse query parameters
 	query := r.URL.Query()
 
-	// Parse timestamp
 	var measuredTime string
 	if dateutc := query.Get("dateutc"); dateutc != "" {
-		// Parse timestamp with flexible format support (handles non-zero-padded dates)
 		parsedTime, err := parseTimestamp(dateutc)
 		if err == nil {
 			localTime := parsedTime.In(h.cfg.Timezone)
@@ -85,7 +82,6 @@ func (h *WeatherHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		measuredTime = time.Now().In(h.cfg.Timezone).Format(time.RFC3339)
 	}
 
-	// Process each sensor
 	publishedCount := 0
 	for _, sensor := range SensorDefinitions {
 		rawValue := query.Get(sensor.QueryParam)
@@ -118,7 +114,6 @@ func (h *WeatherHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
-		// Build and publish attributes
 		attrs := map[string]interface{}{
 			"measured_on": measuredTime,
 		}
@@ -177,7 +172,6 @@ func (h *WeatherHandler) convertValue(sensor *SensorDefinition, value float64) f
 
 // formatValue formats the value as a string for MQTT publishing.
 func (h *WeatherHandler) formatValue(sensor *SensorDefinition, value float64) string {
-	// Handle special cases
 	switch sensor.QueryParam {
 	case "humidity", "UV", "winddir":
 		// These are integers or have no decimals
