@@ -5,7 +5,6 @@
     "docker:pinDigests",
     "helpers:pinGitHubActionDigests",
     ":dependencyDashboard",
-    ":semanticCommits",
     ":automergeDigest"
   ],
   "labels": [
@@ -93,14 +92,12 @@
   "prCreation": "immediate",
   "prHourlyLimit": 0,
   "configMigration": true,
-  "commitMessagePrefix": "chore(deps):",
-  "commitMessageAction": "update",
-  "commitMessageTopic": "{{depName}}",
-  "commitMessageExtra": "to {{#if isPinDigest}}{{{newDigestShort}}}{{else}}{{#if isMajor}}{{prettyNewMajor}}{{else}}{{#if isSingleVersion}}{{prettyNewVersion}}{{else}}{{#if newValue}}{{{newValue}}}{{else}}{{{newDigestShort}}}{{/if}}{{/if}}{{/if}}{{/if}}",
-  "commitBody": "This PR contains the following updates:\n\n| Package | Update | Change |\n|---|---|---|\n{{#each upgrades as |upgrade|}}\n| {{upgrade.depName}} | {{upgrade.updateType}} | `{{upgrade.currentValue}}` -> `{{upgrade.newValue}}` |\n{{/each}}",
   "dependencyDashboard": {
     "title": "Dependency Dashboard 🤖",
     "header": "This dashboard tracks pending dependency updates and provides an overview of the repository's dependency status.",
     "footer": "Managed by Renovate Bot. Updates are checked daily at 04:00 CET."
-  }
+  },
+  "semanticCommits": "enabled",
+  "semanticCommitType": "chore",
+  "semanticCommitScope": "deps"
 }
