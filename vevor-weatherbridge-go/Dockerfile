@@ -15,7 +15,6 @@
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 # Stage 1: Build the Go binary
-ARG BUILD_FROM=ghcr.io/home-assistant/amd64-base:3.23
 FROM golang:1.26-alpine AS builder
 
 WORKDIR /build
@@ -45,9 +44,15 @@ COPY LICENSE ./
 RUN go install github.com/google/go-licenses@v1.6.0 && \
     go-licenses save ./... --save_path=/build/licenses --ignore=github.com/lenucksi/vevor-weatherbridge-go
 
-# Stage 2: Runtime image using Home Assistant base
+# Stage 2: Runtime image using the multi-arch Home Assistant base
 # hadolint ignore=DL3006
-FROM ${BUILD_FROM}
+FROM ghcr.io/home-assistant/base:3.24
+
+# Home Assistant app labels (required for images built outside build-image)
+ARG VERSION=dev
+LABEL io.hass.version="${VERSION}" \
+      io.hass.type="app" \
+      io.hass.arch="amd64|aarch64"
 
 # Copy the binary from builder
 COPY --from=builder /build/weatherbridge /weatherbridge

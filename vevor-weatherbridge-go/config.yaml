@@ -1,5 +1,5 @@
 name: VEVOR Weather Station Bridge (Go)
-version: 0.1.8
+version: 0.2.0
 slug: vevor-weatherbridge-go
 description: >-
   Intercepts VEVOR weather station data and forwards it to Home Assistant via
@@ -7,10 +7,7 @@ description: >-
 url: https://github.com/lenucksi/VevorWeatherbridge
 arch:
   - amd64
-  - armv7
   - aarch64
-  - armhf
-  - i386
 startup: application
 boot: auto
 init: false
@@ -21,8 +18,6 @@ ports:
   80/tcp: 8098
 ports_description:
   80/tcp: Weather station HTTP endpoint (default 8098, can be changed)
-map:
-  - config:rw
 options:
   device_name: Weather Station
   device_manufacturer: VEVOR

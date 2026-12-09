@@ -1,7 +1,0 @@
-{
-  "build_from": {
-    "amd64": "golang:1.26-alpine",
-    "aarch64": "golang:1.26-alpine"
-  },
-  "args": {}
-}

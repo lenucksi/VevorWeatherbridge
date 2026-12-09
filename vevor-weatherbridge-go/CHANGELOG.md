@@ -5,8 +5,27 @@ All notable changes to the VEVOR Weather Station Bridge (Go) will be documented 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.1.8](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.1.7...vevor-weatherbridge-go-v0.1.8) (2026-02-24)
+## [0.2.0](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.1.8...vevor-weatherbridge-go-v0.2.0) (2026-12-09)
 
+### Features
+
+* publish as multi-arch app image on the current Home Assistant base image, with
+  `io.hass.*` labels so the image works outside `build-image`
+
+### Bug Fixes
+
+* restrict `arch` to the architectures that are actually built and published
+  (`amd64`, `aarch64`); `armv7`, `armhf` and `i386` were listed but never built
+* bump `golang.org/x/net`, `golang.org/x/sync`, `paho.mqtt.golang` and
+  `gorilla/websocket` (GO-2026-6278) to clear all known vulnerabilities
+* drop the unused `map: config:rw` mount
+
+### Removed
+
+* deprecated `build.json` (build configuration now lives in the Dockerfile)
+* unused `apparmor.txt` (the Supervisor generates its own profile)
+
+## [0.1.8](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.1.7...vevor-weatherbridge-go-v0.1.8) (2026-02-24)
 
 ### Bug Fixes
 
@@ -14,20 +33,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.1.7](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.1.6...vevor-weatherbridge-go-v0.1.7) (2026-02-24)
 
-
 ### Features
 
 * add state_class to all MQTT Discovery sensors for Long-Term Statistics ([726bbc9](https://github.com/lenucksi/VevorWeatherbridge/commit/726bbc9761002fa9eb3a90c250f36bfc698cd13e))
 
 ## [0.1.6](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.1.5...vevor-weatherbridge-go-v0.1.6) (2026-02-07)
 
-
 ### Features
 
 * add native Go fuzzing tests for input parsing and conversions ([20b4383](https://github.com/lenucksi/VevorWeatherbridge/commit/20b43835ccf7e0f94fdedfb48f180f87ede6766c))
 
 ## [0.1.5](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.1.4...vevor-weatherbridge-go-v0.1.5) (2025-12-01)
-
 
 ### Bug Fixes
 
@@ -36,11 +52,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.1.4](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.1.3...vevor-weatherbridge-go-v0.1.4) (2025-11-29)
 
-
 ### Features
 
 * **security:** re-add AppArmor profile with Supervisor API support ([d1c7dd5](https://github.com/lenucksi/VevorWeatherbridge/commit/d1c7dd58ddd86c53c19e93688f0f694dddeed353))
-
 
 ### Bug Fixes
 
@@ -48,13 +62,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.1.3](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.1.2...vevor-weatherbridge-go-v0.1.3) (2025-11-24)
 
-
 ### Bug Fixes
 
 * **security:** remove AppArmor profiles blocking Supervisor API ([6978c05](https://github.com/lenucksi/VevorWeatherbridge/commit/6978c0525cbb747bc7cb242ae33ccd9040716b89))
 
 ## [0.1.2](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.1.1...vevor-weatherbridge-go-v0.1.2) (2025-11-24)
-
 
 ### Bug Fixes
 
@@ -63,12 +75,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.1.1](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.1.0...vevor-weatherbridge-go-v0.1.1) (2025-11-23)
 
-
 ### Features
 
 * add Go implementation of VEVOR Weather Station Bridge ([569ea2f](https://github.com/lenucksi/VevorWeatherbridge/commit/569ea2fafa92d5e78547388147fe8a1aabe2676e))
 * **go:** add AppArmor security profile for Go addon ([6c9494c](https://github.com/lenucksi/VevorWeatherbridge/commit/6c9494c8b1ce436f008a59d31ad97690e7f8f0b3))
-
 
 ### Bug Fixes
 
@@ -80,20 +90,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Initial Go implementation of the VEVOR Weather Station Bridge
-- HTTP endpoint at `/weatherstation/updateweatherstation.php`
-- MQTT publishing with Home Assistant MQTT Discovery
-- All 11 weather sensors (temperature, humidity, pressure, wind, rain, UV, solar)
-- Unit conversions (Fahrenheit→Celsius, inHg→hPa, mph→km/h, inches→mm)
-- 16-point compass rose for wind direction
-- Weather Underground forwarding with DNS bypass
-- Configurable logging levels
-- Health check endpoint at `/health`
-- Full feature parity with Python version
+* Initial Go implementation of the VEVOR Weather Station Bridge
+* HTTP endpoint at `/weatherstation/updateweatherstation.php`
+* MQTT publishing with Home Assistant MQTT Discovery
+* All 11 weather sensors (temperature, humidity, pressure, wind, rain, UV, solar)
+* Unit conversions (Fahrenheit→Celsius, inHg→hPa, mph→km/h, inches→mm)
+* 16-point compass rose for wind direction
+* Weather Underground forwarding with DNS bypass
+* Configurable logging levels
+* Health check endpoint at `/health`
+* Full feature parity with Python version
 
 ### Technical Details
 
-- Pure Go implementation with single external dependency (paho.mqtt.golang)
-- Multi-stage Docker build with minimal runtime image
-- ~15 MB image size vs ~150 MB for Python version
-- Support for all 5 Home Assistant architectures (amd64, armv7, aarch64, armhf, i386)
+* Pure Go implementation with single external dependency (paho.mqtt.golang)
+* Multi-stage Docker build with minimal runtime image
+* ~15 MB image size vs ~150 MB for Python version
+* Support for all 5 Home Assistant architectures (amd64, armv7, aarch64, armhf, i386)
