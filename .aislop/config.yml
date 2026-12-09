@@ -1,0 +1,23 @@
+version: 1
+engines:
+  format: true
+  lint: true
+  code-quality: true
+  ai-slop: true
+  security: true
+# architecture is opt-in and unconfigured here -> skipped, engine stays off
+  architecture: false
+exclude:
+  - node_modules
+  - .git
+  - dist
+  - build
+  - coverage
+  - backlog
+  - tmp
+  - archive
+  - dev-docs
+  - sbom-syft.cdx.json
+ci:
+  failBelow: 100
+  format: json

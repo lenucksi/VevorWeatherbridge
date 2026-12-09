@@ -6,7 +6,8 @@ hooks = [
   { id = "trailing-whitespace", exclude = "backlog/" },
   { id = "end-of-file-fixer", exclude = "backlog/" },
   { id = "check-yaml" },
-  { id = "check-json" },
+  # devcontainer.json is JSONC (comments are officially allowed there)
+  { id = "check-json", exclude = "\\.devcontainer/devcontainer\\.json$" },
   { id = "check-toml" },
   { id = "check-added-large-files" },
   { id = "check-merge-conflict" },
@@ -21,13 +22,24 @@ hooks = [
   { id = "gitleaks" },
 ]
 
+# Second secret scanner. The official remote hook (language=golang) would
+# build trufflehog from source into the prek cache (~GBs, minutes per cold
+# build) — too heavy for this control node's budget, so this is a LOCAL hook
+# against the installed trufflehog CLI, using the official hook's entry
+# (.pre-commit-hooks.yaml @ v3.100.1): --results=verified = --only-verified
+# (verification against the live provider cuts false positives massively);
+# --since-commit HEAD keeps pre-commit runs fast (full history is covered by
+# the one-off report scan). Devcontainer installs the pinned CLI to match.
 [[repos]]
-repo = "https://github.com/golangci/golangci-lint"
-rev = "v1.64.8"
-hooks = [
-  { id = "golangci-lint", args = ["run", "./vevor-weatherbridge-go/..."],
-    exclude = "backlog/", pass_filenames = false },
-]
+repo = "local"
+
+[[repos.hooks]]
+id = "trufflehog"
+name = "trufflehog verify-secret-scan (since HEAD)"
+language = "system"
+entry = "bash -c 'trufflehog git file://. --since-commit HEAD --results=verified --fail --trust-local-git-config --no-update'"
+pass_filenames = false
+stages = ["pre-commit"]
 
 [[repos]]
 repo = "https://github.com/rvben/rumdl-pre-commit"
@@ -44,8 +56,58 @@ hooks = [
   { id = "hadolint", args = ["vevor-weatherbridge-go/Dockerfile"] },
 ]
 
+# Local gate hooks. Note: golangci-lint must run INSIDE the module dir —
+# the repo root has no go.mod, so a root-level pattern like
+# `./vevor-weatherbridge-go/...` fails with "does not contain main module"
+# (that is also why the former remote golangci-lint v1 hook was removed;
+# v1.64.8 is pre-v2-merge and unmaintained).
 [[repos]]
 repo = "local"
+
+[[repos.hooks]]
+id = "golangci-lint"
+name = "golangci-lint (v2, module dir)"
+language = "system"
+entry = "bash -c 'cd vevor-weatherbridge-go && golangci-lint run'"
+pass_filenames = false
+stages = ["pre-commit"]
+
+# aislop gate, scoped to the Go module: aislop hardcodes `golangci-lint run
+# ./...` at the scan root, which only resolves inside the module dir (full-
+# repo scans are therefore permanently "not scored" -> exit 7). --staged
+# gates exactly what is being committed; ci.failBelow: 100 in
+# .aislop/config.yml makes every warning fail the commit.
+[[repos.hooks]]
+id = "aislop"
+name = "aislop quality gate (module dir, staged)"
+language = "system"
+entry = "bash -c 'bunx aislop ci --staged vevor-weatherbridge-go'"
+pass_filenames = false
+stages = ["pre-commit"]
+
+# Known-vulnerability audit of the Go module. govulncheck exits 3 when a
+# called vulnerable symbol is found (that blocks the commit); std-lib/
+# transitive-only findings are advisory. Vuln DB is cached (~1-3s per run).
+# `go audit` was considered but does not exist in go 1.26.
+[[repos.hooks]]
+id = "go-audit"
+name = "govulncheck ./..."
+language = "system"
+entry = "bash -c 'cd vevor-weatherbridge-go && govulncheck ./...'"
+pass_filenames = false
+stages = ["pre-commit"]
+
+# Outdated Go modules. INFO-ONLY (decision): `go list -m -u all` has no
+# native failure mode, and a blocking grep gate would fail every commit
+# until the open dep-update work is done. Flip to blocking by replacing the
+# echo branch with `exit 1` once the module set is current.
+[[repos.hooks]]
+id = "go-outdated"
+name = "go outdated deps (info)"
+language = "system"
+entry = "bash -c 'cd vevor-weatherbridge-go && outdated=$(go list -m -u all 2>/dev/null | grep \" \\[\" || true); if [ -n \"$outdated\" ]; then echo \"go-outdated (info, not blocking): outdated modules found\"; echo \"$outdated\"; fi'"
+pass_filenames = false
+stages = ["pre-commit"]
 
 [[repos.hooks]]
 id = "cog-verify"

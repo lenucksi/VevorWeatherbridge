@@ -1,6 +1,8 @@
 {
   "name": "VEVOR Weatherbridge Development",
-  "image": "ghcr.io/home-assistant/devcontainer:addons",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
   "appPort": [
     "7123:8123",
     "7357:4357"
@@ -14,12 +16,27 @@
     "WORKSPACE_DIRECTORY": "${containerWorkspaceFolder}"
   },
   "extensions": [
-    "redhat.vscode-yaml"
+    "redhat.vscode-yaml",
+    "golang.go"
   ],
   "mounts": [
     "type=volume,target=/var/lib/docker"
   ],
+  "features": {
+    // Go toolchain matching go.mod (golangci/govulncheck/prek go hooks use it)
+    "ghcr.io/devcontainers/features/go:1": {
+      "version": "1.26"
+    }
+  },
   "settings": {
-    "editor.formatOnSave": true
-  }
+    "editor.formatOnSave": true,
+    // VS Code Go defaults; only wire golangci-lint v2 in as linter
+    "go.lintTool": "golangci-lint",
+    "go.lintOnSave": "workspace"
+  },
+  // Activate the pre-commit gates in the clone and verify every gate tool is
+  // on PATH. `prek install` respects default_install_hook_types (pre-commit +
+  // commit-msg) from prek.toml; govulncheck needs the Go feature first, so it
+  // is installed here (postCreate) instead of in the Dockerfile.
+  "postCreateCommand": "prek install && go install golang.org/x/vuln/cmd/govulncheck@latest && echo '--- gate tools ---' && go version && golangci-lint version && govulncheck -version && bun --version && prek --version && trufflehog --version | head -1 && cog --version"
 }
