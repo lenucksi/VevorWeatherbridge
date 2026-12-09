@@ -14,6 +14,29 @@ The add-on intercepts the **Weather Underground (WU) upload protocol**, not a sp
 | Wi-Fi module | Bouffalo Lab BL602; uploads plain HTTP (port 80) to `rtupdate.wunderground.com` |
 | Sold as | VEVOR and other rebadged brand names — same hardware, same protocol |
 
+### Names and numbers you will find on the box
+
+The same unit leaves the factory under many labels. Search with any of these:
+
+| Kind | Values |
+|---|---|
+| Retail brands seen in the wild | **VEVOR**, **YOUTONG** (the manufacturer's own brand) |
+| Model numbers (WU firmware) | **YT60231** (868 MHz, EU), **YT60234** (915 MHz, US), other **YT6023x** |
+| Model numbers (Tuya firmware, not supported) | **YT60307**, **YT60311**, 8-in-1 pool variant |
+| FCC IDs | **2AQBD-R53** (868 MHz sensor), **2AQBD-R56** (915 MHz sensor), **2AQBD-R71** |
+| Generic listing names | "7-in-1 wireless weather station", "7-in-1 WiFi weather station", "7.5 in colour display weather station", "solar wireless weather station" |
+| Protocol fingerprint | uploads plain HTTP to `rtupdate.wunderground.com` with `ID`, `PASSWORD`, `dateutc`, `baromin`, `tempf`, `humidity`, `dewptf`, `rainin`, `dailyrainin`, `winddir`, `windspeedmph`, `windgustmph`, `UV`, `solarRadiation` |
+
+If your station uploads to Weather Underground, has the seven outdoor sensors
+(temperature, humidity, rain, wind speed, wind direction, UV, solar) and the
+field list above, it is almost certainly this hardware family — regardless of
+the name printed on it. Brand labels are applied by resellers, so the safest
+identifiers are the model number and the FCC ID.
+
+Sources: rtl_433 `vevor_7in1.c` (manufacturer, model and FCC IDs), the
+manufacturer's product pages, and the captured uploads linked at the end of
+this page.
+
 ## What works
 
 | Capability | Notes |

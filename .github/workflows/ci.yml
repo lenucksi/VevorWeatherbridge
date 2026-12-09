@@ -77,7 +77,14 @@ jobs:
 
       - name: Run Go tests
         working-directory: vevor-weatherbridge-go
-        run: go test -v -coverprofile=coverage.out ./...
+        run: go test -v -covermode=atomic -coverprofile=coverage.out ./...
+
+      - name: Upload coverage
+        uses: codecov/codecov-action@5a1091511ad55cbe89839c7260b706298ca349f7 # v5.5.1
+        with:
+          files: vevor-weatherbridge-go/coverage.out
+          flags: unittests
+          fail_ci_if_error: false
 
   # aislop gates the changed files of a PR (failBelow: 100 comes from
   # .aislop/config.yml); push-to-main is covered by the PR run and prek.

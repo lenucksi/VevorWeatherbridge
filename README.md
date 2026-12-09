@@ -1,6 +1,7 @@
 # VEVOR Weather Station Bridge
 
 [![CI](https://github.com/lenucksi/VevorWeatherbridge/actions/workflows/ci.yml/badge.svg)](https://github.com/lenucksi/VevorWeatherbridge/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/lenucksi/VevorWeatherbridge/branch/main/graph/badge.svg)](https://codecov.io/gh/lenucksi/VevorWeatherbridge)
 
 Your 7-in-1 weather station already uploads to Weather Underground. This **Home Assistant add-on** catches that upload on your LAN and turns it into **MQTT-discovery sensors** — no extra hardware, no cloud dependency, no reconfiguration of the station beyond one DNS entry.
 
