@@ -1,0 +1,11 @@
+# Gitleaks configuration.
+#
+# The single historical finding is a false positive: the Alpine package
+# license map in the (since deleted) scripts/gen-notice.py matched the generic
+# API key rule because it looks like `"name": "license"`.
+[allowlist]
+description = "Known false positive in a deleted license map"
+
+paths = [
+  '''scripts/gen-notice\.py''',
+]
