@@ -5,6 +5,16 @@ All notable changes to the VEVOR Weather Station Bridge (Go) will be documented 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.2](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.3.1...vevor-weatherbridge-go-v0.3.2) (2026-12-09)
+
+### Bug Fixes
+
+* MQTT auto-detection retries for up to 30 seconds instead of checking once.
+  The broker registers itself with the Supervisor when it starts, which can
+  happen after this app, and a single check then failed on a healthy system
+* `mqtt:want` instead of `mqtt:need`: the Supervisor does not wait for `need`
+  anyway, so the stricter declaration only implied a guarantee it never gave
+
 ## [0.3.1](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.3.0...vevor-weatherbridge-go-v0.3.1) (2026-12-09)
 
 ### Bug Fixes

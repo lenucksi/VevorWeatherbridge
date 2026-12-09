@@ -67,7 +67,19 @@ else
     bashio::log.info "Attempting to auto-detect MQTT broker via Supervisor..."
     bashio::log.debug "Checking if MQTT service is available..."
 
-    if bashio::services.available "mqtt"; then
+    # The provider registers itself with the Supervisor when it starts, which
+    # can happen after this app: retry instead of giving up on the first check.
+    MQTT_AVAILABLE=false
+    for _attempt in 1 2 3 4 5 6 7 8 9 10; do
+        if bashio::services.available "mqtt"; then
+            MQTT_AVAILABLE=true
+            break
+        fi
+        bashio::log.debug "MQTT service not registered yet, retrying in 3s (${_attempt}/10)"
+        sleep 3
+    done
+
+    if bashio::var.true "${MQTT_AVAILABLE}"; then
         bashio::log.debug "MQTT service is available, fetching credentials..."
         export MQTT_HOST=$(bashio::services "mqtt" "host")
         export MQTT_PORT=$(bashio::services "mqtt" "port")
