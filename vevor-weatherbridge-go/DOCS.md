@@ -137,6 +137,20 @@ The add-on exposes a health endpoint at `/health` which returns:
 - `200 OK` - MQTT connected and operational
 - `503 Service Unavailable` - MQTT disconnected
 
+## Third-party licenses
+
+This app is GPL-3.0-or-later. Every third-party component it ships is
+attributed inside the package: the full license texts of all Go modules and
+Alpine packages are installed in the container at
+
+```text
+/usr/share/doc/weatherbridge/licenses/
+```
+
+To read them, open the app's terminal (or any shell inside the container) and
+list that directory. The set of components follows the two base images and
+`go.mod`, so it is regenerated with every release.
+
 ## Support
 
 No support or guarantees. Report issues (with logs and what you already checked) at: <https://github.com/lenucksi/VevorWeatherbridge/issues>

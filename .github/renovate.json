@@ -8,53 +8,99 @@
     ":semanticCommits",
     ":automergeDigest"
   ],
-  "labels": ["dependencies"],
-  "assignees": ["@lenucksi"],
-  "schedule": ["before 5am"],
+  "labels": [
+    "dependencies"
+  ],
+  "assignees": [
+    "@lenucksi"
+  ],
+  "schedule": [
+    "before 5am"
+  ],
   "timezone": "Europe/Berlin",
   "minimumReleaseAge": "3 days",
   "platformAutomerge": true,
   "packageRules": [
     {
       "description": "Docker base images",
-      "matchManagers": ["dockerfile"],
-      "matchDatasources": ["docker"],
-      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "matchManagers": [
+        "dockerfile"
+      ],
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "pin",
+        "digest"
+      ],
       "automerge": true,
-      "labels": ["dependencies", "docker"]
+      "labels": [
+        "dependencies",
+        "docker"
+      ]
     },
     {
       "description": "GitHub Actions",
-      "matchManagers": ["github-actions"],
-      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "pin",
+        "digest"
+      ],
       "automerge": true,
-      "labels": ["dependencies", "github-actions"]
+      "labels": [
+        "dependencies",
+        "github-actions"
+      ]
     },
     {
       "description": "Go modules (grouped)",
-      "matchManagers": ["gomod"],
-      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "pin",
+        "digest"
+      ],
       "groupName": "go modules",
       "automerge": true,
-      "labels": ["dependencies", "go"]
+      "labels": [
+        "dependencies",
+        "go"
+      ]
     }
   ],
   "vulnerabilityAlerts": {
-    "labels": ["security"],
-    "assignees": ["@lenucksi"],
-    "schedule": ["at any time"],
+    "labels": [
+      "security"
+    ],
+    "assignees": [
+      "@lenucksi"
+    ],
+    "schedule": [
+      "at any time"
+    ],
     "automerge": false
   },
   "prConcurrentLimit": 5,
   "prCreation": "immediate",
   "prHourlyLimit": 0,
   "configMigration": true,
-  "dependencyDashboardTitle": "Dependency Dashboard 🤖",
-  "dependencyDashboardHeader": "This dashboard tracks pending dependency updates and provides an overview of the repository's dependency status.",
-  "dependencyDashboardFooter": "Managed by Renovate Bot. Updates are checked daily at 04:00 CET.",
   "commitMessagePrefix": "chore(deps):",
   "commitMessageAction": "update",
   "commitMessageTopic": "{{depName}}",
   "commitMessageExtra": "to {{#if isPinDigest}}{{{newDigestShort}}}{{else}}{{#if isMajor}}{{prettyNewMajor}}{{else}}{{#if isSingleVersion}}{{prettyNewVersion}}{{else}}{{#if newValue}}{{{newValue}}}{{else}}{{{newDigestShort}}}{{/if}}{{/if}}{{/if}}{{/if}}",
-  "commitBody": "This PR contains the following updates:\n\n| Package | Update | Change |\n|---|---|---|\n{{#each upgrades as |upgrade|}}\n| {{upgrade.depName}} | {{upgrade.updateType}} | `{{upgrade.currentValue}}` -> `{{upgrade.newValue}}` |\n{{/each}}"
+  "commitBody": "This PR contains the following updates:\n\n| Package | Update | Change |\n|---|---|---|\n{{#each upgrades as |upgrade|}}\n| {{upgrade.depName}} | {{upgrade.updateType}} | `{{upgrade.currentValue}}` -> `{{upgrade.newValue}}` |\n{{/each}}",
+  "dependencyDashboard": {
+    "title": "Dependency Dashboard 🤖",
+    "header": "This dashboard tracks pending dependency updates and provides an overview of the repository's dependency status.",
+    "footer": "Managed by Renovate Bot. Updates are checked daily at 04:00 CET."
+  }
 }
