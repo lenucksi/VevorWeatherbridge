@@ -66,9 +66,17 @@ type OriginInfo struct {
 	SupportURL string `json:"support_url"`
 }
 
+// brokerClient is the subset of the paho client this app uses. Narrowing it
+// keeps every broker interaction testable with a fake.
+type brokerClient interface {
+	Connect() mqtt.Token
+	Disconnect(quiesce uint)
+	Publish(topic string, qos byte, retained bool, payload interface{}) mqtt.Token
+}
+
 // MQTTClient wraps the paho MQTT client with application-specific logic.
 type MQTTClient struct {
-	client    mqtt.Client
+	client    brokerClient
 	cfg       *Config
 	connected bool
 	mu        sync.RWMutex
@@ -77,7 +85,12 @@ type MQTTClient struct {
 // NewMQTTClient creates and connects a new MQTT client.
 func NewMQTTClient(cfg *Config) (*MQTTClient, error) {
 	m := &MQTTClient{cfg: cfg}
+	return m.connect(mqtt.NewClient(m.buildClientOptions()))
+}
 
+// buildClientOptions assembles the paho options for this bridge.
+func (m *MQTTClient) buildClientOptions() *mqtt.ClientOptions {
+	cfg := m.cfg
 	opts := mqtt.NewClientOptions()
 	opts.AddBroker(fmt.Sprintf("tcp://%s:%d", cfg.MQTTHost, cfg.MQTTPort))
 	opts.SetClientID(fmt.Sprintf("vevor-weatherbridge-%s", cfg.DeviceID))
@@ -100,9 +113,13 @@ func NewMQTTClient(cfg *Config) (*MQTTClient, error) {
 	opts.SetOnConnectHandler(m.onConnect)
 	opts.SetConnectionLostHandler(m.onConnectionLost)
 
-	m.client = mqtt.NewClient(opts)
+	return opts
+}
 
-	// Connect
+// connect attaches the client and waits for the first connection attempt.
+func (m *MQTTClient) connect(client brokerClient) (*MQTTClient, error) {
+	m.client = client
+
 	token := m.client.Connect()
 	if token.WaitTimeout(10 * time.Second) {
 		if token.Error() != nil {
@@ -116,7 +133,7 @@ func NewMQTTClient(cfg *Config) (*MQTTClient, error) {
 }
 
 // onConnect is called when the client connects to the broker.
-func (m *MQTTClient) onConnect(client mqtt.Client) {
+func (m *MQTTClient) onConnect(_ mqtt.Client) {
 	m.mu.Lock()
 	m.connected = true
 	m.mu.Unlock()
@@ -125,7 +142,7 @@ func (m *MQTTClient) onConnect(client mqtt.Client) {
 
 	// Publish online status
 	availTopic := m.AvailabilityTopic()
-	token := client.Publish(availTopic, 1, true, "online")
+	token := m.client.Publish(availTopic, 1, true, "online")
 	token.Wait()
 	if token.Error() != nil {
 		slog.Error("Failed to publish availability status", "topic", availTopic, "error", token.Error())
@@ -135,7 +152,7 @@ func (m *MQTTClient) onConnect(client mqtt.Client) {
 }
 
 // onConnectionLost is called when the connection is lost.
-func (m *MQTTClient) onConnectionLost(client mqtt.Client, err error) {
+func (m *MQTTClient) onConnectionLost(_ mqtt.Client, err error) {
 	m.mu.Lock()
 	m.connected = false
 	m.mu.Unlock()

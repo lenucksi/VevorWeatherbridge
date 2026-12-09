@@ -33,11 +33,17 @@ const (
 	WUPath = "/weatherstation/updateweatherstation.php"
 )
 
+// ipResolver is the lookup the forwarder needs; *net.Resolver satisfies it and
+// tests can substitute a fixed answer.
+type ipResolver interface {
+	LookupIP(ctx context.Context, network, host string) ([]net.IP, error)
+}
+
 // WUForwarder forwards weather data to Weather Underground.
 type WUForwarder struct {
 	cfg      *Config
 	client   *http.Client
-	resolver *net.Resolver
+	resolver ipResolver
 }
 
 // NewWUForwarder creates a new Weather Underground forwarder.
@@ -120,4 +126,15 @@ func (w *WUForwarder) Forward(params url.Values) {
 	} else {
 		slog.Warn("Weather Underground returned non-OK status", "status", resp.StatusCode)
 	}
+}
+
+// buildWURequest builds the request against the resolved IP, keeping the Host
+// header so Weather Underground still sees its own virtual host.
+func buildWURequest(ip string, params url.Values) (*http.Request, error) {
+	req, err := http.NewRequest("GET", fmt.Sprintf("http://%s%s?%s", ip, WUPath, params.Encode()), nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Host = WUHost
+	return req, nil
 }

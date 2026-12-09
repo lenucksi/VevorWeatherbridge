@@ -48,16 +48,25 @@ func parseTimestamp(timestamp string) (time.Time, error) {
 	return time.Time{}, lastErr
 }
 
+// publisher is the subset of the MQTT client the handler needs. Keeping it
+// narrow lets the request path be tested without a broker.
+type publisher interface {
+	PublishAvailabilityFor(deviceID string) error
+	PublishSensorConfigFor(deviceID, deviceName string, sensor *SensorDefinition) error
+	PublishSensorStateFor(deviceID, sensorID, value string) error
+	PublishSensorAttributesFor(deviceID, sensorID string, attrs map[string]interface{}) error
+}
+
 // WeatherHandler handles incoming weather station data.
 type WeatherHandler struct {
 	cfg      *Config
-	mqtt     *MQTTClient
+	mqtt     publisher
 	wu       *WUForwarder
 	stations *StationTracker
 }
 
 // NewWeatherHandler creates a new weather handler.
-func NewWeatherHandler(cfg *Config, mqtt *MQTTClient, wu *WUForwarder, stations *StationTracker) *WeatherHandler {
+func NewWeatherHandler(cfg *Config, mqtt publisher, wu *WUForwarder, stations *StationTracker) *WeatherHandler {
 	return &WeatherHandler{
 		cfg:      cfg,
 		mqtt:     mqtt,

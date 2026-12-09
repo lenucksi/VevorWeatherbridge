@@ -1,0 +1,23 @@
+# Coverage policy for the Go module.
+#
+# The 80% floor is deliberate: the request path, MQTT publishing, config
+# handling and the forwarder are all testable, so a drop below it points at
+# untested new code rather than at untestable glue.
+coverage:
+  status:
+    project:
+      default:
+        target: 80%
+        threshold: 2%          # allow small dips without blocking a PR
+    patch:
+      default:
+        target: 80%
+        threshold: 5%
+
+ignore:
+  - "vevor-weatherbridge-go/main.go"   # process wiring, no logic of its own
+
+comment:
+  layout: "reach,diff,flags,files"
+  behavior: default
+  require_changes: false

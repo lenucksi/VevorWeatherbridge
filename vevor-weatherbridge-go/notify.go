@@ -17,11 +17,12 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
-	"strings"
 	"time"
 )
 
@@ -35,24 +36,21 @@ const supervisorNotifyAPI = "http://supervisor/core/api/services/persistent_noti
 // long time. An app cannot create a repair issue (that is reserved for
 // integrations inside Home Assistant core), so this uses a persistent
 // notification instead, which needs homeassistant_api in config.yaml.
+// notifyHTTPClient is a variable so tests can answer without a Supervisor.
+var notifyHTTPClient = &http.Client{Timeout: 10 * time.Second}
+
 func notifySilentStation(deviceID string, lastSeen time.Time) error {
 	token := os.Getenv("SUPERVISOR_TOKEN")
 	if token == "" {
 		return fmt.Errorf("SUPERVISOR_TOKEN is not set")
 	}
 
-	body := fmt.Sprintf(`{"title":"Weather station silent","message":"The station %q last uploaded %s. Its entities keep the last received values. Check the station or delete the device if it is gone.","notification_id":"vevor_weatherbridge_silent_%s"}`,
-		deviceID, lastSeen.Format(time.RFC3339), deviceID)
-
-	req, err := http.NewRequest(http.MethodPost, supervisorNotifyAPI, strings.NewReader(body))
+	req, err := newNotifyRequest(deviceID, lastSeen, token)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("Content-Type", "application/json")
 
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Do(req)
+	resp, err := notifyHTTPClient.Do(req)
 	if err != nil {
 		return err
 	}
@@ -62,6 +60,37 @@ func notifySilentStation(deviceID string, lastSeen time.Time) error {
 		return fmt.Errorf("unexpected status %d", resp.StatusCode)
 	}
 	return nil
+}
+
+// notificationPayload is the persistent_notification.create body.
+type notificationPayload struct {
+	Title          string `json:"title"`
+	Message        string `json:"message"`
+	NotificationID string `json:"notification_id"`
+}
+
+// newNotifyRequest builds the persistent-notification call for one station.
+func newNotifyRequest(deviceID string, lastSeen time.Time, token string) (*http.Request, error) {
+	message := fmt.Sprintf(
+		"The station %s last uploaded %s. Its entities keep the last received values. Check the station or delete the device if it is gone.",
+		deviceID, lastSeen.Format(time.RFC3339))
+
+	body, err := json.Marshal(notificationPayload{
+		Title:          "Weather station silent",
+		Message:        message,
+		NotificationID: "vevor_weatherbridge_silent_" + deviceID,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, supervisorNotifyAPI, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	return req, nil
 }
 
 // reportSilentStations notifies once per station that went quiet.
