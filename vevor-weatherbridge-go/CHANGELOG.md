@@ -20,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `gorilla/websocket` (GO-2026-6278) to clear all known vulnerabilities
 * drop the unused `map: config:rw` mount
 
+### Security
+
+* pull current Alpine package updates into the runtime layer and drop the
+  unused `tempio` helper from the HA base image: the built image now reports
+  no critical or high CVEs in trivy
+
 ### Removed
 
 * deprecated `build.json` (build configuration now lives in the Dockerfile)

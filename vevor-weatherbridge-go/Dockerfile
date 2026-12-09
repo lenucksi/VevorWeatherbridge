@@ -54,6 +54,12 @@ LABEL io.hass.version="${VERSION}" \
       io.hass.type="app" \
       io.hass.arch="amd64|aarch64"
 
+# Pull current Alpine security fixes into the runtime layer.
+# The pinned HA base tag can lag behind the distro repository; the nightly
+# rebuild keeps this fresh (trivy/grype gate the result in CI).
+RUN apk upgrade --no-cache \
+    && rm -f /usr/bin/tempio
+
 # Copy the binary from builder
 COPY --from=builder /build/weatherbridge /weatherbridge
 
