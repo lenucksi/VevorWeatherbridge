@@ -56,7 +56,6 @@ grype-results.sarif
 .aislop/cache/
 
 # Agent reports (local working material, never part of the published repo)
-subagent-reports/
 docs/drafts/
 
 # Local research/analysis notes (agent output, keep out of the published repo)
@@ -66,5 +65,4 @@ dev-docs/research/
 *_RESEARCH.md
 
 # Internal research and implementation plans (agent output)
-docs/subagent-research-reports/
 docs/plan-*.md
