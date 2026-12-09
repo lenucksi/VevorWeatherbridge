@@ -1,57 +1,30 @@
 # GitHub Actions Workflows
 
-## build-addon.yml
+Overview of the workflows in this repository. Everything is Go; there is no
+Python toolchain left.
 
-Builds and publishes Docker images for the Home Assistant add-on to GitHub Container Registry.
+| Workflow | Trigger | What it does |
+|---|---|---|
+| `ci.yml` | PR + push `main` | Detect source changes, then hadolint + golangci-lint (`Lint`), `go test` (`Test`) and aislop (`Aislop`, PR only). `CI Summary` is the required status check of the `protect-default-branch` ruleset and stays green when jobs are skipped for non-source changes. |
+| `actionlint.yml` | PR + push `main`, workflow paths | Lints `.github/workflows/*` with actionlint. |
+| `dependency-review.yml` | PR + weekly | `dependency-review` on every PR, `govulncheck` on PRs and weekly. |
+| `scorecard.yml` | weekly + branch protection changes | OpenSSF Scorecard, SARIF to code scanning. |
+| `security-supply-chain.yml` | weekly | Builds the amd64 image locally, generates a Syft CycloneDX SBOM, scans it with Trivy and Grype (report-only, SARIF). No pushes. |
+| `build-addon.yml` | tag push, `workflow_dispatch`, called by `release.yml` | Builds and pushes `ghcr.io/lenucksi/vevor-weatherbridge-go-{amd64,aarch64}`. Also a reusable workflow (`workflow_call`). |
+| `rebuild-nightly.yml` | nightly | Compares the HA base image digest; rebuilds and pushes both architectures when the base changed. |
+| `release.yml` | push `main` with `vevor-weatherbridge-go/config.yaml` | Reads the version from `config.yaml`, creates `vevor-weatherbridge-go-vX.Y.Z` + GitHub release (git-cliff notes) if the tag does not exist, then builds the images and attaches `NOTICE.md`. |
 
-### Triggers
+## Versioning and releases
 
-- Push to `main` branch
-- Push of version tags (`v*`)
-- Pull requests to `main`
-- Manual workflow dispatch
+`vevor-weatherbridge-go/config.yaml` (`version:`) is the single source of truth.
+A release happens when a version bump lands on `main`; `release.yml` never pushes
+to `main` and never opens a PR, so required checks cannot block it.
 
-### What it does
+Images are tagged with the raw version, semver tags and `latest`. The Home
+Assistant Supervisor pulls `ghcr.io/lenucksi/vevor-weatherbridge-go-{arch}`.
 
-1. Builds Docker images for all supported architectures:
-   - amd64 (x86_64)
-   - armv7 (32-bit ARM)
-   - aarch64 (64-bit ARM)
-   - armhf (ARM hard float)
-   - i386 (32-bit x86)
+## Registry permissions
 
-2. Publishes to GitHub Container Registry at:
-   - `ghcr.io/lenucksi/vevor-weatherbridge-{arch}:0.1.0`
-   - `ghcr.io/lenucksi/vevor-weatherbridge-{arch}:latest`
-
-3. Uses GitHub Actions cache for faster builds
-
-### Registry Permissions
-
-The images are published to GitHub Container Registry. After the first build:
-
-1. Go to <https://github.com/users/lenucksi/packages>
-2. Find the `vevor-weatherbridge-*` packages
-3. Click on each package
-4. Go to "Package settings"
-5. Under "Danger Zone", change visibility to **Public** (if desired)
-
-This allows Home Assistant to pull the images without authentication.
-
-### Manual Trigger
-
-To manually trigger a build:
-
-1. Go to Actions tab in GitHub
-2. Select "Build and Publish Add-on"
-3. Click "Run workflow"
-4. Select branch and run
-
-### Versioning
-
-Images are tagged with:
-
-- `0.1.0` - Current version
-- `latest` - Latest build from main branch
-- Git tags (when pushing `v*` tags)
-- Branch names (for PR testing)
+The images live in GitHub Container Registry. After the first push, set both
+`vevor-weatherbridge-go-amd64` and `vevor-weatherbridge-go-aarch64` to **public**
+in the package settings so the Supervisor can pull without credentials.
