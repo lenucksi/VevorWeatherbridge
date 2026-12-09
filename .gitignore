@@ -64,3 +64,7 @@ dev-docs/analysis/
 dev-docs/research/
 *_ANALYSIS.md
 *_RESEARCH.md
+
+# Internal research and implementation plans (agent output)
+docs/subagent-research-reports/
+docs/plan-*.md
