@@ -60,6 +60,11 @@ jobs:
     runs-on: ubuntu-latest
     needs: [changes]
     if: needs.changes.outputs.src == 'true'
+    # Codecov authenticates via GitHub OIDC: uploads to a protected branch are
+    # rejected otherwise, which failed silently before.
+    permissions:
+      contents: read
+      id-token: write
 
     steps:
       - name: Harden the runner (Audit all outbound calls)
@@ -84,7 +89,8 @@ jobs:
         with:
           files: vevor-weatherbridge-go/coverage.out
           flags: unittests
-          fail_ci_if_error: false
+          use_oidc: true
+          fail_ci_if_error: true
 
   # aislop gates the changed files of a PR (failBelow: 100 comes from
   # .aislop/config.yml); push-to-main is covered by the PR run and prek.
