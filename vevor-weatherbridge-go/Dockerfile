@@ -15,7 +15,7 @@
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 # Stage 1: Build the Go binary
-FROM golang:1.26-alpine AS builder
+FROM golang:1.26-alpine@sha256:7092ef53ed1c692a612acc4547cd4f7779deff8936f5e12bd0da12e61fc06b95 AS builder
 
 WORKDIR /build
 
@@ -46,7 +46,7 @@ RUN go install github.com/google/go-licenses@v1.6.0 && \
 
 # Stage 2: Runtime image using the multi-arch Home Assistant base
 # hadolint ignore=DL3006
-FROM ghcr.io/home-assistant/base:3.24
+FROM ghcr.io/home-assistant/base:3.24@sha256:5021aac8a4b7f2a1397e23a9749dfe9f736463ffa471df6b200216c68d530fe6
 
 # Home Assistant app labels (required for images built outside build-image)
 ARG VERSION=dev
