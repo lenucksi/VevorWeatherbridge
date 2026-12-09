@@ -2,13 +2,14 @@
 
 # AppArmor profile for the VEVOR Weather Station Bridge app.
 #
-# The Supervisor replaces the profile name below with the app slug when the
-# profile is installed, and the presence of this file is what earns the
-# AppArmor point in the security rating.
+# The Supervisor installs this profile under the app slug; its presence is what
+# earns the AppArmor point in the app security rating.
 #
-# Path list is deliberately explicit: the app is a static Go binary that only
-# needs the network, its own data directory, CA/zoneinfo files and the S6 /
-# bashio runtime. Nothing else.
+# Structure follows the official apps-example profile: the container-wide
+# profile keeps file access and signal handling, and the pieces below it are the
+# S6/bashio runtime plus the app's own binary and data directory. Deliberately
+# NOT granted: `capability,` (the previous profile granted every Linux
+# capability), privileged options, host namespaces.
 profile vevor-weatherbridge-go flags=(attach_disconnected,mediate_deleted) {
   #include <abstractions/base>
 
@@ -16,14 +17,16 @@ profile vevor-weatherbridge-go flags=(attach_disconnected,mediate_deleted) {
   signal (send) set=(kill,term,int,hup,cont),
   signal (receive) peer=*,
 
-  # HTTP listener for the station, MQTT client, DNS (also for the optional
-  # Weather Underground forwarder which queries 8.8.8.8 directly).
+  # S6-overlay runs /init through /bin/sh, so file access stays container-wide
+  # (this matches the upstream example profile).
+  file,
+
+  # Network: HTTP listener for the station, MQTT client, DNS lookups for the
+  # optional Weather Underground forwarder, Supervisor API over its socket.
   network inet stream,
   network inet dgram,
   network inet6 stream,
   network inet6 dgram,
-
-  # Supervisor API socket used by bashio (MQTT auto-detection via curl).
   network unix stream,
   network unix dgram,
 
@@ -49,29 +52,4 @@ profile vevor-weatherbridge-go flags=(attach_disconnected,mediate_deleted) {
   # App options and scratch space
   /data/** rw,
   /tmp/** rwk,
-
-  # Runtime dependencies of the binary
-  /etc/passwd r,
-  /etc/group r,
-  /etc/hosts r,
-  /etc/resolv.conf r,
-  /etc/nsswitch.conf r,
-  /etc/ssl/** r,
-  /usr/share/ca-certificates/** r,
-  /usr/share/zoneinfo/** r,
-
-  # Devices and process information the Go runtime touches
-  /dev/null rw,
-  /dev/urandom r,
-  /dev/random r,
-  /dev/tty rw,
-  /dev/pts/* rw,
-  /proc/*/stat r,
-  /proc/*/status r,
-  /proc/*/fd/ r,
-  /proc/*/fd/* rw,
-  /proc/meminfo r,
-  /proc/cpuinfo r,
-  /proc/sys/net/core/somaxconn r,
-  /sys/fs/cgroup/** r,
 }
