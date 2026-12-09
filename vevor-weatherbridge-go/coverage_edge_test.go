@@ -246,3 +246,20 @@ func TestCloseHandlesPublishError(t *testing.T) {
 		t.Errorf("disconnect quiesce = %d", broker.disconnected)
 	}
 }
+
+func TestPublishAttributesRejectsUnmarshallableData(t *testing.T) {
+	m, _ := newTestClient()
+
+	// A channel cannot be encoded as JSON; the error must be wrapped, not
+	// swallowed, because that would silently drop the measurement timestamp.
+	err := m.PublishSensorAttributesFor("dev", "temperature", map[string]interface{}{"bad": make(chan int)})
+	if err == nil {
+		t.Fatal("expected an error for unmarshallable attributes")
+	}
+}
+
+func TestBuildWURequestRejectsMalformedIP(t *testing.T) {
+	if _, err := buildWURequest("203.0.113.7\nbroken", url.Values{}); err == nil {
+		t.Error("expected an error for a malformed host")
+	}
+}
