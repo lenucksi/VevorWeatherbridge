@@ -5,6 +5,16 @@ All notable changes to the VEVOR Weather Station Bridge (Go) will be documented 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.2.0...vevor-weatherbridge-go-v0.2.1) (2026-12-09)
+
+### Bug Fixes
+
+* restore a custom AppArmor profile with only the accesses this app needs.
+  The previous profile granted every capability and pointed at a binary path
+  that does not exist; removing it without a replacement dropped the app's
+  security rating, because the Supervisor only awards that point while a
+  profile is installed
+
 ## [0.2.0](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.1.8...vevor-weatherbridge-go-v0.2.0) (2026-12-09)
 
 ### Features
@@ -29,7 +39,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 * deprecated `build.json` (build configuration now lives in the Dockerfile)
-* unused `apparmor.txt` (the Supervisor generates its own profile)
+* the inherited `apparmor.txt`, which granted every capability and pointed at
+  a binary path that does not exist
 
 ## [0.1.8](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.1.7...vevor-weatherbridge-go-v0.1.8) (2026-02-24)
 

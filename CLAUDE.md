@@ -49,9 +49,14 @@ the gates do not depend on host-installed tooling.
 - **Security:** multi-stage build, no dev tooling in the runtime image, HA
   labels (`io.hass.*`) set in the Dockerfile. `build.json` is deprecated by HA
   and no longer used; all build configuration lives in the Dockerfile.
-- No `apparmor.txt`: the Supervisor generates its own profile for the app. If a
-  custom profile is ever added, it must be enabled via `apparmor: true` and
-  tested in complain mode.
+- `apparmor.txt` holds a custom profile that the Supervisor installs under the
+  app slug; it is what earns the AppArmor point in the app security rating. Keep
+  it tight and test changes on a live install (start, MQTT connect, one upload)
+  before releasing.
+- Security rating: every app starts at 5. Ingress or a fully unexposed app adds
+  +2, a custom AppArmor profile +1, signed images would add +1 but the Supervisor
+  never awards it today. This app publishes a port by design (the station pushes
+  plain HTTP), so its ceiling is 6.
 
 ## Automation Rules
 

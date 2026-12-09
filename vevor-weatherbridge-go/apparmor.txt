@@ -1,0 +1,77 @@
+#include <tunables/global>
+
+# AppArmor profile for the VEVOR Weather Station Bridge app.
+#
+# The Supervisor replaces the profile name below with the app slug when the
+# profile is installed, and the presence of this file is what earns the
+# AppArmor point in the security rating.
+#
+# Path list is deliberately explicit: the app is a static Go binary that only
+# needs the network, its own data directory, CA/zoneinfo files and the S6 /
+# bashio runtime. Nothing else.
+profile vevor-weatherbridge-go flags=(attach_disconnected,mediate_deleted) {
+  #include <abstractions/base>
+
+  # S6 sends the service its signals, the app handles them on shutdown.
+  signal (send) set=(kill,term,int,hup,cont),
+  signal (receive) peer=*,
+
+  # HTTP listener for the station, MQTT client, DNS (also for the optional
+  # Weather Underground forwarder which queries 8.8.8.8 directly).
+  network inet stream,
+  network inet dgram,
+  network inet6 stream,
+  network inet6 dgram,
+
+  # Supervisor API socket used by bashio (MQTT auto-detection via curl).
+  network unix stream,
+  network unix dgram,
+
+  # S6 overlay
+  /init ix,
+  /bin/** ix,
+  /usr/bin/** ix,
+  /command/** ix,
+  /package/** ix,
+  /run/{s6,s6-rc*,service}/** ix,
+  /etc/services.d/** rwix,
+  /etc/cont-init.d/** rwix,
+  /etc/cont-finish.d/** rwix,
+  /run/{,**} rwk,
+
+  # bashio
+  /usr/lib/bashio/** ix,
+
+  # The app itself
+  /weatherbridge ix,
+  /run.sh rix,
+
+  # App options and scratch space
+  /data/** rw,
+  /tmp/** rwk,
+
+  # Runtime dependencies of the binary
+  /etc/passwd r,
+  /etc/group r,
+  /etc/hosts r,
+  /etc/resolv.conf r,
+  /etc/nsswitch.conf r,
+  /etc/ssl/** r,
+  /usr/share/ca-certificates/** r,
+  /usr/share/zoneinfo/** r,
+
+  # Devices and process information the Go runtime touches
+  /dev/null rw,
+  /dev/urandom r,
+  /dev/random r,
+  /dev/tty rw,
+  /dev/pts/* rw,
+  /proc/*/stat r,
+  /proc/*/status r,
+  /proc/*/fd/ r,
+  /proc/*/fd/* rw,
+  /proc/meminfo r,
+  /proc/cpuinfo r,
+  /proc/sys/net/core/somaxconn r,
+  /sys/fs/cgroup/** r,
+}
