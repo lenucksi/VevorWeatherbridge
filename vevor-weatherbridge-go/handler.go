@@ -50,17 +50,19 @@ func parseTimestamp(timestamp string) (time.Time, error) {
 
 // WeatherHandler handles incoming weather station data.
 type WeatherHandler struct {
-	cfg  *Config
-	mqtt *MQTTClient
-	wu   *WUForwarder
+	cfg      *Config
+	mqtt     *MQTTClient
+	wu       *WUForwarder
+	stations *StationTracker
 }
 
 // NewWeatherHandler creates a new weather handler.
-func NewWeatherHandler(cfg *Config, mqtt *MQTTClient, wu *WUForwarder) *WeatherHandler {
+func NewWeatherHandler(cfg *Config, mqtt *MQTTClient, wu *WUForwarder, stations *StationTracker) *WeatherHandler {
 	return &WeatherHandler{
-		cfg:  cfg,
-		mqtt: mqtt,
-		wu:   wu,
+		cfg:      cfg,
+		mqtt:     mqtt,
+		wu:       wu,
+		stations: stations,
 	}
 }
 
@@ -82,6 +84,11 @@ func (h *WeatherHandler) stationDevice(query url.Values) (deviceID, deviceName s
 
 	id := slugifyStationID(query.Get("ID"))
 	if id == "" {
+		return h.cfg.DeviceID, h.cfg.DeviceName, true
+	}
+	// The adopted station keeps the existing device and therefore the existing
+	// unique ids, so its history and entity ids survive enabling multi mode.
+	if h.cfg.AdoptStationID != "" && id == h.cfg.AdoptStationID {
 		return h.cfg.DeviceID, h.cfg.DeviceName, true
 	}
 	return id, fmt.Sprintf("%s (%s)", h.cfg.DeviceName, id), true
@@ -129,6 +136,10 @@ func (h *WeatherHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	} else {
 		measuredTime = time.Now().In(h.cfg.Timezone).Format(time.RFC3339)
+	}
+
+	if h.stations != nil {
+		h.stations.Touch(deviceID, time.Now())
 	}
 
 	publishedCount := h.publishSensors(deviceID, deviceName, query, measuredTime)
@@ -180,6 +191,9 @@ func (h *WeatherHandler) publishSensors(deviceID, deviceName string, query url.V
 		}
 
 		attrs := map[string]interface{}{"measured_on": measuredTime}
+		if h.stations != nil {
+			attrs["last_seen"] = h.stations.LastSeen(deviceID).Format(time.RFC3339)
+		}
 		if sensor.ID == "wind_direction" {
 			attrs["cardinal"] = DegreesToCardinal(value)
 		}

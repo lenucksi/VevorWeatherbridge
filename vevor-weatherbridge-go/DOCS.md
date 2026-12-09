@@ -66,6 +66,7 @@ curl -H 'Host: rtupdate.wunderground.com' http://your-ha-ip/health
 | `wu_password` | Weather Underground password | "" |
 | `log_level` | Logging level: DEBUG, INFO, WARNING, ERROR | "INFO" |
 | `multi_station` | One Home Assistant device per uploading station, keyed by the upload's `ID` parameter. Off keeps every upload on one device, exactly as before | false |
+| `adopt_station_id` | Weather Underground `ID` whose uploads keep the configured device and its existing entities, so enabling `multi_station` preserves history | "" |
 | `station_password` | Optional allowlist: when set, only uploads with this `PASSWORD` are published (they are still acknowledged with `success`) | "" |
 
 ### Running more than one station
@@ -76,10 +77,14 @@ history, so two stations no longer overwrite each other. Uploads without an `ID`
 keep landing on the configured `device_name` device, which is also what happens
 when `multi_station` is off.
 
-Enabling `multi_station` moves every upload onto a station-specific device, so
-entities are created once under the new ids. The previously used device is
-marked unavailable at startup and can be deleted in Home Assistant if you no
-longer need its history.
+Set `adopt_station_id` to the Weather Underground ID of the station you already
+use when you turn on `multi_station`: that station keeps the configured device
+and its existing entities, so its history and entity ids survive. Every other
+station gets its own device.
+
+Entities carry a `last_seen` attribute. A station that has not uploaded for 30
+days produces one notification; its values keep the last reading in the
+meantime. Nothing becomes unknown just because an upload is late.
 
 Set `station_password` if other uploaders on the same network should be ignored:
 matching uploads are published, everything else is answered with `success` and

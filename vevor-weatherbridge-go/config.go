@@ -47,6 +47,10 @@ type Config struct {
 	MultiStation    bool
 	StationPassword string
 
+	// AdoptStationID names the station whose uploads keep the existing entity
+	// lineage (unique ids based on DeviceID) instead of getting a new device.
+	AdoptStationID string
+
 	// Timezone
 	Timezone *time.Location
 
@@ -74,6 +78,7 @@ func LoadConfig() *Config {
 		Units:              strings.ToLower(getEnv("UNITS", "metric")),
 		MultiStation:       getEnvBool("MULTI_STATION", false),
 		StationPassword:    getEnv("STATION_PASSWORD", ""),
+		AdoptStationID:     strings.ToLower(strings.TrimSpace(getEnv("ADOPT_STATION_ID", ""))),
 		WUForward:          getEnvBool("WU_FORWARD", false),
 		WUUsername:         getEnv("WU_USERNAME", ""),
 		WUPassword:         getEnv("WU_PASSWORD", ""),

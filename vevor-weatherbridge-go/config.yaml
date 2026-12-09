@@ -1,5 +1,5 @@
 name: VEVOR Weather Station Bridge (Go)
-version: 0.3.2
+version: 0.3.3
 slug: vevor-weatherbridge-go
 description: >-
   Intercepts VEVOR weather station data and forwards it to Home Assistant via
@@ -12,6 +12,7 @@ startup: application
 boot: auto
 init: false
 hassio_api: true
+homeassistant_api: true
 services:
   - mqtt:want
 ports:
@@ -35,6 +36,7 @@ options:
   log_level: INFO
   multi_station: false
   station_password: ''
+  adopt_station_id: ''
 schema:
   device_name: str
   device_manufacturer: str
@@ -52,4 +54,5 @@ schema:
   log_level: list(DEBUG|INFO|WARNING|ERROR)
   multi_station: bool
   station_password: password?
+  adopt_station_id: str?
 image: ghcr.io/lenucksi/vevor-weatherbridge-go-{arch}

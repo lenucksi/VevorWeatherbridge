@@ -58,18 +58,12 @@ func main() {
 		wuForwarder = NewWUForwarder(cfg)
 	}
 
-	handler := NewWeatherHandler(cfg, mqttClient, wuForwarder)
+	stations := NewStationTracker(os.Getenv("APP_DATA_DIR"))
+	handler := NewWeatherHandler(cfg, mqttClient, wuForwarder, stations)
 
 	server := newHTTPServer(handler, mqttClient)
 
-	// In multi-station mode the configured device no longer receives data, so
-	// mark it offline: its entities then show up as unavailable instead of
-	// carrying stale values forever.
-	if cfg.MultiStation {
-		if err := mqttClient.PublishAvailabilityForOffline(cfg.DeviceID); err != nil {
-			slog.Warn("Failed to mark the configured device offline", "device", cfg.DeviceID, "error", err)
-		}
-	}
+	reportSilentStations(stations, time.Now())
 
 	go func() {
 		slog.Info("HTTP server starting", "addr", server.Addr)

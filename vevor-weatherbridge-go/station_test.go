@@ -102,6 +102,22 @@ func TestStationDevice(t *testing.T) {
 			wantAccepted: true,
 		},
 		{
+			name:         "adopted station keeps the configured device",
+			cfg:          &Config{DeviceID: "weather_station", DeviceName: "Weather Station", MultiStation: true, AdoptStationID: "1234567890"},
+			query:        url.Values{"ID": {"1234567890"}},
+			wantID:       "weather_station",
+			wantName:     "Weather Station",
+			wantAccepted: true,
+		},
+		{
+			name:         "other stations still get their own device",
+			cfg:          &Config{DeviceID: "weather_station", DeviceName: "Weather Station", MultiStation: true, AdoptStationID: "1234567890"},
+			query:        url.Values{"ID": {"999"}},
+			wantID:       "999",
+			wantName:     "Weather Station (999)",
+			wantAccepted: true,
+		},
+		{
 			name:         "password allowlist accepts a matching password",
 			cfg:          &Config{DeviceID: "weather_station", DeviceName: "Weather Station", MultiStation: true, StationPassword: "secret"},
 			query:        url.Values{"ID": {"1234567890"}, "PASSWORD": {"secret"}},

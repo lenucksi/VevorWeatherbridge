@@ -310,17 +310,6 @@ func (m *MQTTClient) PublishAvailabilityFor(deviceID string) error {
 	return nil
 }
 
-// PublishAvailabilityForOffline marks one station device as offline.
-func (m *MQTTClient) PublishAvailabilityForOffline(deviceID string) error {
-	topic := m.AvailabilityTopicFor(deviceID)
-	token := m.client.Publish(topic, 1, true, "offline")
-	token.Wait()
-	if token.Error() != nil {
-		return fmt.Errorf("failed to publish availability: %w", token.Error())
-	}
-	return nil
-}
-
 // Close disconnects the MQTT client gracefully.
 func (m *MQTTClient) Close() {
 	// Publish offline status before disconnecting

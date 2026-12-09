@@ -34,6 +34,8 @@ export TZ=$(bashio::config 'timezone')
 export LOG_LEVEL=$(bashio::config 'log_level')
 export MULTI_STATION=$(bashio::config 'multi_station')
 export STATION_PASSWORD=$(bashio::config 'station_password')
+export ADOPT_STATION_ID=$(bashio::config 'adopt_station_id')
+export APP_DATA_DIR=/data
 
 # Generate device ID from device name (lowercase, replace spaces with underscores)
 export DEVICE_ID=$(echo "${DEVICE_NAME}" | tr '[:upper:]' '[:lower:]' | tr ' ' '_')

@@ -5,6 +5,23 @@ All notable changes to the VEVOR Weather Station Bridge (Go) will be documented 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.3](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.3.2...vevor-weatherbridge-go-v0.3.3) (2026-12-09)
+
+### Features
+
+* `adopt_station_id`: the station with this Weather Underground id keeps the
+  configured device and therefore the existing entity lineage, so enabling
+  multi-station mode no longer strands the history of the first station
+* entities carry a `last_seen` attribute and a station that stays quiet for 30
+  days produces one persistent notification. Values keep the last received
+  reading meanwhile; nothing turns unknown just because an upload is overdue
+
+### Bug Fixes
+
+* no longer marks the configured device offline at startup in multi-station
+  mode. A device is only offline when it says so, not because the bridge stopped
+  feeding it
+
 ## [0.3.2](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.3.1...vevor-weatherbridge-go-v0.3.2) (2026-12-09)
 
 ### Bug Fixes
