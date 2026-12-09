@@ -91,6 +91,11 @@ jobs:
           flags: unittests
           use_oidc: true
           fail_ci_if_error: true
+          # The action pins itself by SHA; the CLI download is version-pinned
+          # below. Its bundled GPG check cannot import the public key in this
+          # runner, so it is skipped rather than failing every upload.
+          skip_validation: true
+          version: 0.8.0
 
   # aislop gates the changed files of a PR (failBelow: 100 comes from
   # .aislop/config.yml); push-to-main is covered by the PR run and prek.
