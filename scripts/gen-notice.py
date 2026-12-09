@@ -6,15 +6,17 @@
 # packages and Go module dependencies, and merges license info from go-licenses.
 
 import json
+import os
 import subprocess
 import sys
-import os
 import urllib.parse
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, ".."))
 
-SBOM_PATH = os.environ.get("SBOM_PATH") or os.path.join(PROJECT_ROOT, "sbom-syft.cdx.json")
+SBOM_PATH = os.environ.get("SBOM_PATH") or os.path.join(
+    PROJECT_ROOT, "sbom-syft.cdx.json"
+)
 GO_MOD_DIR = os.path.join(PROJECT_ROOT, "vevor-weatherbridge-go")
 OUTPUT_PATH = "/tmp/about-inventory.json"
 
@@ -31,15 +33,18 @@ EXCLUDE_PATH_PREFIXES = (
     "/lib/apk/",
 )
 
+
 def load_sbom(path):
     with open(path) as f:
         return json.load(f)
+
 
 def get_go_module_info():
     """Run go list -m -json all and return a dict of module path -> info."""
     result = subprocess.run(
         ["go", "list", "-m", "-json", "all"],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
         cwd=GO_MOD_DIR,
     )
     if result.returncode != 0:
@@ -58,11 +63,13 @@ def get_go_module_info():
                 pass
     return modules
 
+
 def get_go_licenses():
     """Run go-licenses csv and return {module_path: {license, url}}."""
     result = subprocess.run(
         ["go-licenses", "csv", "./..."],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
         cwd=GO_MOD_DIR,
     )
     if result.returncode not in (0, 1):
@@ -76,78 +83,79 @@ def get_go_licenses():
             licenses[mod_path] = {"url": url, "license": lic}
     return licenses
 
+
 # Known copyright holders for Go dependencies (from project metadata)
 GO_COPYRIGHT = {
-    "github.com/eclipse/paho.mqtt.golang":     "Copyright (c) Eclipse Contributors",
-    "github.com/gorilla/websocket":             "Copyright (c) 2013 The Gorilla WebSocket Authors",
-    "golang.org/x/net":                         "Copyright (c) 2009 The Go Authors",
-    "golang.org/x/sync":                        "Copyright (c) 2009 The Go Authors",
-    "golang.org/x/crypto":                      "Copyright (c) 2009 The Go Authors",
-    "dario.cat/mergo":                          "Copyright (c) 2022 Dario Castañé",
-    "github.com/Masterminds/goutils":           "Copyright (c) 2014 Masterminds",
-    "github.com/Masterminds/semver/v3":         "Copyright (c) 2018 Masterminds",
-    "github.com/Masterminds/sprig/v3":          "Copyright (c) 2017 Masterminds",
-    "github.com/google/uuid":                   "Copyright (c) 2021 Google LLC",
-    "github.com/home-assistant/tempio":         "Copyright (c) Home Assistant Contributors",
-    "github.com/huandu/xstrings":               "Copyright (c) 2021 Huan Du",
-    "github.com/mitchellh/copystructure":       "Copyright (c) 2018 Mitchell Hashimoto",
-    "github.com/mitchellh/reflectwalk":         "Copyright (c) 2013 Mitchell Hashimoto",
-    "github.com/shopspring/decimal":            "Copyright (c) 2015 Spring, Inc.",
-    "github.com/spf13/cast":                    "Copyright (c) 2021 Steve Francia",
-    "stdlib":                                   "Copyright (c) 2009 The Go Authors",
+    "github.com/eclipse/paho.mqtt.golang": "Copyright (c) Eclipse Contributors",
+    "github.com/gorilla/websocket": "Copyright (c) 2013 The Gorilla WebSocket Authors",
+    "golang.org/x/net": "Copyright (c) 2009 The Go Authors",
+    "golang.org/x/sync": "Copyright (c) 2009 The Go Authors",
+    "golang.org/x/crypto": "Copyright (c) 2009 The Go Authors",
+    "dario.cat/mergo": "Copyright (c) 2022 Dario Castañé",
+    "github.com/Masterminds/goutils": "Copyright (c) 2014 Masterminds",
+    "github.com/Masterminds/semver/v3": "Copyright (c) 2018 Masterminds",
+    "github.com/Masterminds/sprig/v3": "Copyright (c) 2017 Masterminds",
+    "github.com/google/uuid": "Copyright (c) 2021 Google LLC",
+    "github.com/home-assistant/tempio": "Copyright (c) Home Assistant Contributors",
+    "github.com/huandu/xstrings": "Copyright (c) 2021 Huan Du",
+    "github.com/mitchellh/copystructure": "Copyright (c) 2018 Mitchell Hashimoto",
+    "github.com/mitchellh/reflectwalk": "Copyright (c) 2013 Mitchell Hashimoto",
+    "github.com/shopspring/decimal": "Copyright (c) 2015 Spring, Inc.",
+    "github.com/spf13/cast": "Copyright (c) 2021 Steve Francia",
+    "stdlib": "Copyright (c) 2009 The Go Authors",
 }
 
 # Same subpackages that go-licenses may report differently
 GO_LICENSE_ALIASES = {
-    "golang.org/x/sync":                   "golang.org/x/sync/semaphore",
+    "golang.org/x/sync": "golang.org/x/sync/semaphore",
 }
 
 GO_LICENSES = {
-    "dario.cat/mergo":                    "BSD-3-Clause",
-    "github.com/Masterminds/goutils":     "Apache-2.0",
-    "github.com/Masterminds/semver/v3":   "Apache-2.0",
-    "github.com/Masterminds/sprig/v3":    "MIT",
-    "github.com/google/uuid":             "BSD-3-Clause",
-    "github.com/home-assistant/tempio":   "MIT",
-    "github.com/huandu/xstrings":         "MIT",
+    "dario.cat/mergo": "BSD-3-Clause",
+    "github.com/Masterminds/goutils": "Apache-2.0",
+    "github.com/Masterminds/semver/v3": "Apache-2.0",
+    "github.com/Masterminds/sprig/v3": "MIT",
+    "github.com/google/uuid": "BSD-3-Clause",
+    "github.com/home-assistant/tempio": "MIT",
+    "github.com/huandu/xstrings": "MIT",
     "github.com/mitchellh/copystructure": "MIT",
-    "github.com/mitchellh/reflectwalk":   "MIT",
-    "github.com/shopspring/decimal":      "MIT",
-    "github.com/spf13/cast":              "MIT",
-    "golang.org/x/crypto":                "BSD-3-Clause",
-    "golang.org/x/sync":                  "BSD-3-Clause",
+    "github.com/mitchellh/reflectwalk": "MIT",
+    "github.com/shopspring/decimal": "MIT",
+    "github.com/spf13/cast": "MIT",
+    "golang.org/x/crypto": "BSD-3-Clause",
+    "golang.org/x/sync": "BSD-3-Clause",
 }
 
 # Alpine package publisher -> copyright mapping
 ALPINE_COPYRIGHT = {
-    "musl":      "Copyright (c) 2005-2025 Rich Felker, et al.",
-    "busybox":   "Copyright (c) 1999-2025 Erik Andersen, Rob Landley, Denys Vlasenko, et al.",
-    "openssl":   "Copyright (c) 1998-2025 The OpenSSL Project",
-    "zlib":      "Copyright (c) 1995-2025 Jean-loup Gailly and Mark Adler",
-    "libuv":     "Copyright (c) 2015-2025 libuv contributors",
-    "curl":      "Copyright (c) 1996-2025 Daniel Stenberg",
-    "bash":      "Copyright (c) 1989-2025 Free Software Foundation, Inc.",
-    "alpine":    "Copyright (c) Alpine Linux Development Team",
+    "musl": "Copyright (c) 2005-2025 Rich Felker, et al.",
+    "busybox": "Copyright (c) 1999-2025 Erik Andersen, Rob Landley, Denys Vlasenko, et al.",
+    "openssl": "Copyright (c) 1998-2025 The OpenSSL Project",
+    "zlib": "Copyright (c) 1995-2025 Jean-loup Gailly and Mark Adler",
+    "libuv": "Copyright (c) 2015-2025 libuv contributors",
+    "curl": "Copyright (c) 1996-2025 Daniel Stenberg",
+    "bash": "Copyright (c) 1989-2025 Free Software Foundation, Inc.",
+    "alpine": "Copyright (c) Alpine Linux Development Team",
 }
 
 # Alpine packages missing SPDX in SBOM -> manual license mapping
 ALPINE_LICENSES = {
-    "ca-certificates":        "MPL-2.0",
+    "ca-certificates": "MPL-2.0",
     "ca-certificates-bundle": "MPL-2.0",
-    "keyutils-libs":          "GPL-2.0-or-later",
-    "libcom_err":             "MIT",
-    "libgcc":                 "GPL-3.0-or-later WITH GCC-exception-3.1",
-    "libidn2":                "GPL-2.0-or-later",
-    "libstdc++":              "GPL-3.0-or-later WITH GCC-exception-3.1",
-    "libunistring":           "LGPL-3.0-or-later",
-    "musl-utils":             "MIT",
-    "tzdata":                 "Public-Domain",
-    "zstd-libs":              "BSD-3-Clause",
-    "libstdc++":              "GPL-3.0-or-later WITH GCC-exception-3.1",
+    "keyutils-libs": "GPL-2.0-or-later",
+    "libcom_err": "MIT",
+    "libgcc": "GPL-3.0-or-later WITH GCC-exception-3.1",
+    "libidn2": "GPL-2.0-or-later",
+    "libstdc++": "GPL-3.0-or-later WITH GCC-exception-3.1",
+    "libunistring": "LGPL-3.0-or-later",
+    "musl-utils": "MIT",
+    "tzdata": "Public-Domain",
+    "zstd-libs": "BSD-3-Clause",
 }
 
 # Project's own module path — filter out of notice
 OWN_MODULE = "github.com/lenucksi/vevor-weatherbridge-go"
+
 
 def is_noise_component(c):
     """Check if a component is noise (file-level or system data)."""
@@ -166,6 +174,7 @@ def is_noise_component(c):
         return True
     return False
 
+
 def build_inventory(sbom, go_modules, go_licenses_map):
     inventory = []
 
@@ -182,8 +191,10 @@ def build_inventory(sbom, go_modules, go_licenses_map):
         name = c.get("name", "")
         version = c.get("version", "")
         sbom_licenses = []
-        for l in c.get("licenses", []):
-            lid = l.get("license", {}).get("id", "")
+        license_entries = c.get("licenses", [])
+        for entry in license_entries:
+            license_node = entry.get("license", {})
+            lid = license_node.get("id", "")
             if lid:
                 sbom_licenses.append(lid)
         license_expr = " AND ".join(sbom_licenses) if sbom_licenses else ""
@@ -235,6 +246,7 @@ def build_inventory(sbom, go_modules, go_licenses_map):
 
     return inventory
 
+
 def main():
     sbom = load_sbom(SBOM_PATH)
     go_modules = get_go_module_info()
@@ -247,6 +259,7 @@ def main():
 
     print(f"Generated {OUTPUT_PATH} with {len(inventory)} components")
     sys.exit(0)
+
 
 if __name__ == "__main__":
     main()
