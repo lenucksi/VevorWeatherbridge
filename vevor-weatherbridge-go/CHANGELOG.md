@@ -5,6 +5,17 @@ All notable changes to the VEVOR Weather Station Bridge (Go) will be documented 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.3.0...vevor-weatherbridge-go-v0.3.1) (2026-12-09)
+
+### Bug Fixes
+
+* entity ids of a station device no longer repeat the device name
+  (`has_entity_name`), so a station called `1234567890` produces
+  `sensor.weather_station_1234567890_temperature`
+* with `multi_station` enabled the configured device is marked offline at
+  startup. Previously its entities kept their last values and looked healthy
+  although the bridge no longer fed them
+
 ## [0.3.0](https://github.com/lenucksi/VevorWeatherbridge/compare/vevor-weatherbridge-go-v0.2.4...vevor-weatherbridge-go-v0.3.0) (2026-12-09)
 
 ### Features

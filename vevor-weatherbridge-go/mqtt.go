@@ -37,6 +37,7 @@ const (
 // DiscoveryPayload represents a Home Assistant MQTT Discovery config message.
 type DiscoveryPayload struct {
 	Name                      string     `json:"name"`
+	HasEntityName             bool       `json:"has_entity_name,omitempty"`
 	StateTopic                string     `json:"state_topic"`
 	UniqueID                  string     `json:"unique_id"`
 	DeviceClass               string     `json:"device_class,omitempty"`
@@ -199,7 +200,8 @@ func (m *MQTTClient) PublishSensorConfig(sensor *SensorDefinition) error {
 // given station device.
 func (m *MQTTClient) PublishSensorConfigFor(deviceID, deviceName string, sensor *SensorDefinition) error {
 	payload := DiscoveryPayload{
-		Name:                fmt.Sprintf("%s %s", deviceName, sensor.Name),
+		Name:                sensor.Name,
+		HasEntityName:       true,
 		StateTopic:          m.StateTopicFor(deviceID, sensor.ID),
 		UniqueID:            fmt.Sprintf("%s_%s", deviceID, sensor.ID),
 		UnitOfMeasurement:   sensor.GetUnit(m.cfg.IsMetric()),
@@ -301,6 +303,17 @@ func (m *MQTTClient) PublishSensorAttributesFor(deviceID, sensorID string, attrs
 func (m *MQTTClient) PublishAvailabilityFor(deviceID string) error {
 	topic := m.AvailabilityTopicFor(deviceID)
 	token := m.client.Publish(topic, 1, true, "online")
+	token.Wait()
+	if token.Error() != nil {
+		return fmt.Errorf("failed to publish availability: %w", token.Error())
+	}
+	return nil
+}
+
+// PublishAvailabilityForOffline marks one station device as offline.
+func (m *MQTTClient) PublishAvailabilityForOffline(deviceID string) error {
+	topic := m.AvailabilityTopicFor(deviceID)
+	token := m.client.Publish(topic, 1, true, "offline")
 	token.Wait()
 	if token.Error() != nil {
 		return fmt.Errorf("failed to publish availability: %w", token.Error())

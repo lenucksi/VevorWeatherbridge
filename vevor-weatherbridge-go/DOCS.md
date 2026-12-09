@@ -76,6 +76,11 @@ history, so two stations no longer overwrite each other. Uploads without an `ID`
 keep landing on the configured `device_name` device, which is also what happens
 when `multi_station` is off.
 
+Enabling `multi_station` moves every upload onto a station-specific device, so
+entities are created once under the new ids. The previously used device is
+marked unavailable at startup and can be deleted in Home Assistant if you no
+longer need its history.
+
 Set `station_password` if other uploaders on the same network should be ignored:
 matching uploads are published, everything else is answered with `success` and
 dropped. The password is never logged.

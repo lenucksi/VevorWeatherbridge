@@ -60,26 +60,15 @@ func main() {
 
 	handler := NewWeatherHandler(cfg, mqttClient, wuForwarder)
 
-	mux := http.NewServeMux()
-	mux.Handle("/weatherstation/updateweatherstation.php", handler)
+	server := newHTTPServer(handler, mqttClient)
 
-	// Health check endpoint
-	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {
-		if mqttClient.IsConnected() {
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte("OK"))
-		} else {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			_, _ = w.Write([]byte("MQTT disconnected"))
+	// In multi-station mode the configured device no longer receives data, so
+	// mark it offline: its entities then show up as unavailable instead of
+	// carrying stale values forever.
+	if cfg.MultiStation {
+		if err := mqttClient.PublishAvailabilityForOffline(cfg.DeviceID); err != nil {
+			slog.Warn("Failed to mark the configured device offline", "device", cfg.DeviceID, "error", err)
 		}
-	})
-
-	server := &http.Server{
-		Addr:         ":80",
-		Handler:      mux,
-		ReadTimeout:  10 * time.Second,
-		WriteTimeout: 10 * time.Second,
-		IdleTimeout:  60 * time.Second,
 	}
 
 	go func() {
@@ -106,4 +95,29 @@ func main() {
 	}
 
 	slog.Info("Server stopped")
+}
+
+// newHTTPServer builds the HTTP server: the station endpoint plus a health
+// check that reflects the MQTT connection.
+func newHTTPServer(handler http.Handler, mqttClient *MQTTClient) *http.Server {
+	mux := http.NewServeMux()
+	mux.Handle("/weatherstation/updateweatherstation.php", handler)
+
+	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {
+		if mqttClient.IsConnected() {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte("OK"))
+			return
+		}
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte("MQTT disconnected"))
+	})
+
+	return &http.Server{
+		Addr:         ":80",
+		Handler:      mux,
+		ReadTimeout:  10 * time.Second,
+		WriteTimeout: 10 * time.Second,
+		IdleTimeout:  60 * time.Second,
+	}
 }
