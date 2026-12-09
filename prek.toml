@@ -53,7 +53,9 @@ hooks = [
 repo = "https://github.com/AleksaC/hadolint-py"
 rev = "v2.14.0"
 hooks = [
-  { id = "hadolint", args = ["vevor-weatherbridge-go/Dockerfile"] },
+  { id = "hadolint",
+    args = ["vevor-weatherbridge-go/Dockerfile", ".devcontainer/Dockerfile"],
+    pass_filenames = false },
 ]
 
 # Local gate hooks. Note: golangci-lint must run INSIDE the module dir —

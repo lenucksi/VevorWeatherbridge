@@ -10,12 +10,15 @@
 # below is version-pinned to match the host dev machine (2026-12-09).
 FROM ghcr.io/home-assistant/devcontainer:addons
 
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 ARG GOLANGCI_LINT_VERSION=v2.14.0
 ARG BUN_VERSION=1.4.5
 ARG TRUFFLEHOG_VERSION=3.100.1
 ARG PREK_VERSION=0.5.11
 ARG COG_VERSION=7.0.0
 
+# hadolint ignore=DL3008
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl tar \
     && rm -rf /var/lib/apt/lists/*
