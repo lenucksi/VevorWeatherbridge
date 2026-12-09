@@ -104,14 +104,11 @@ func (w *WUForwarder) Forward(params url.Values) {
 		forwardParams.Set("PASSWORD", w.cfg.WUPassword)
 	}
 
-	wuURL := fmt.Sprintf("http://%s%s?%s", wuIP, WUPath, forwardParams.Encode())
-
-	req, err := http.NewRequest("GET", wuURL, nil)
+	req, err := buildWURequest(wuIP, forwardParams)
 	if err != nil {
 		slog.Error("Failed to create WU request", "error", err)
 		return
 	}
-	req.Host = WUHost
 
 	// Send request
 	resp, err := w.client.Do(req)
