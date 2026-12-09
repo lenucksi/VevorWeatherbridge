@@ -4,6 +4,11 @@ Catches the Weather Underground upload your 7-in-1 weather station already
 sends, and publishes it to Home Assistant over MQTT discovery — no extra
 hardware, no cloud round-trip.
 
+[![Open your Home Assistant instance and show the add app repository dialog with a specific repository URL pre-filled.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?url=https%3A%2F%2Fgithub.com%2Flenucksi%2FVevorWeatherbridge)
+
+_Click the button: your Home Assistant opens the dialog to add this repository,
+with the URL already filled in._
+
 Works with the OEM hardware sold under many brand names (VEVOR, YOUTONG and
 others): the station speaks the same Weather Underground protocol regardless of
 the label on the box. Details: [Hardware & compatibility](https://github.com/lenucksi/VevorWeatherbridge/blob/main/docs/hardware.md).

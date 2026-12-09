@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/lenucksi/VevorWeatherbridge/actions/workflows/ci.yml/badge.svg)](https://github.com/lenucksi/VevorWeatherbridge/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/lenucksi/VevorWeatherbridge/branch/main/graph/badge.svg)](https://codecov.io/gh/lenucksi/VevorWeatherbridge)
+[![Open your Home Assistant instance and show the add app repository dialog with a specific repository URL pre-filled.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?url=https%3A%2F%2Fgithub.com%2Flenucksi%2FVevorWeatherbridge)
 
 Your 7-in-1 weather station already uploads to Weather Underground. This **Home Assistant add-on** catches that upload on your LAN and turns it into **MQTT-discovery sensors** — no extra hardware, no cloud dependency, no reconfiguration of the station beyond one DNS entry.
 
