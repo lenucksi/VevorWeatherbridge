@@ -1,10 +1,10 @@
 ---
 id: TASK-24
-title: 'Fix Quay.io build trigger (keeps deactivating, should only fire on main+tags)'
+title: Fix Quay.io build trigger (keeps deactivating, should only fire on main+tags)
 status: To Do
 assignee: []
-created_date: '2026-05-21 01:28'
-updated_date: '2026-05-21 01:28'
+created_date: 2026-05-21 01:28
+updated_date: "2026-12-10T09:32:21Z"
 labels:
   - quay
   - ci
@@ -50,6 +50,8 @@ ordinal: 24000
 - PUT /api/v1/repository/{namespace}/{repo}/trigger/{id} — update trigger
 - Robot accounts (Basic auth) work only for Docker registry v2 operations, not management API
 - Full API docs: https://docs.quay.io/api/
+
+Obsolet seit der CI-Migration 2026-12-09: der Quay.io-Push wurde komplett aus build-addon.yml und rebuild-nightly.yml entfernt; es gibt keinen Quay-Trigger mehr, der deaktivieren koennte. Vorschlag: archivieren.
 <!-- SECTION:NOTES:END -->
 
 ## Definition of Done

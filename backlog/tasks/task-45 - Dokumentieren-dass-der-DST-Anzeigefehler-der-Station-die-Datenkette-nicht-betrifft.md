@@ -2,10 +2,11 @@
 id: TASK-45
 title: Dokumentieren, dass der DST-Anzeigefehler der Station die Datenkette
   nicht betrifft
-status: To Do
+status: Done
 assignee: []
 created_date: "2026-12-09T14:52:12Z"
-updated_date: "2026-12-09T14:52:22Z"
+updated_date: "2026-12-10T09:32:12Z"
+completed_date: "2026-12-10T09:32:12Z"
 labels:
   - documentation
   - hardware
@@ -41,3 +42,9 @@ Die Station zeigt während der Sommerzeit die lokale Uhrzeit um eine Stunde vers
 3. `README.md`: kurzen Hinweis im Troubleshooting (Zeit in App oder Display weicht ab) mit Link auf `docs/hardware.md` aufnehmen.
 4. Keine Code-Änderung; Abschluss über Markdown-Lint (`prek run rumdl` beziehungsweise `prek run --all-files`).
 <!-- SECTION:PLAN:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Umgesetzt: docs/hardware.md hat den Abschnitt 'Clock display and DST' - Anzeige der Station laeuft in der Sommerzeit eine Stunde falsch, die Uploads sind UTC und der Messzeitpunkt wird korrekt in die konfigurierte Zeitzone umgerechnet. Kein Code-Change noetig.
+<!-- SECTION:FINAL_SUMMARY:END -->
