@@ -57,6 +57,22 @@ the bridge converts it to the configured `timezone` before publishing, so the
 `measured_on` attribute of every sensor is correct all year. If the display shows
 14:17 while it is 13:17 locally, the data in Home Assistant is still right.
 
+## Battery status: why it is not in the app
+
+The WU upload carries no battery field, so the bridge cannot publish it — no
+matter how the app is configured. The options were evaluated and rejected:
+
+| Path | What it needs | Effort | Why not |
+|---|---|---|---|
+| rtl_433 + RTL-SDR stick | An SDR receiver on a host with USB access, plus the 868/915 MHz decoder (`vevor_7in1.c` reads `battery_ok`) | medium: ~€30 hardware, a container, a second data path beside MQTT | The app would stop being a pure software bridge, and reception quality depends on placement and the stick |
+| Tuya / Smart Life | The station running Tuya firmware (YT60307/60311) | none | Incompatible with the WU firmware this app supports; the two cannot coexist on one device |
+| Replacing the firmware | Vendor tooling that does not exist | — | Not possible |
+| Leave it out | — | none | Chosen |
+
+Consequence: the app publishes 11 measurements and no battery state. If battery
+data matters, a parallel rtl_433 setup is the only route, and it is deliberately
+out of scope here.
+
 ## What does not work
 
 | Limitation | Why |
