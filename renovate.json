@@ -3,9 +3,6 @@
   "forkProcessing": "enabled",
   "extends": [
     "config:best-practices",
-    "docker:pinDigests",
-    "helpers:pinGitHubActionDigests",
-    ":dependencyDashboard",
     ":automergeDigest"
   ],
   "labels": [
@@ -14,10 +11,6 @@
   "assignees": [
     "@lenucksi"
   ],
-  "schedule": [
-    "before 5am"
-  ],
-  "timezone": "Europe/Berlin",
   "minimumReleaseAge": "3 days",
   "platformAutomerge": true,
   "packageRules": [
@@ -92,7 +85,6 @@
   "prConcurrentLimit": 5,
   "prCreation": "immediate",
   "prHourlyLimit": 0,
-  "configMigration": true,
   "dependencyDashboard": {
     "title": "Dependency Dashboard 🤖",
     "header": "This dashboard tracks pending dependency updates and provides an overview of the repository's dependency status.",
