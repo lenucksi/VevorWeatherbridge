@@ -62,7 +62,9 @@ jobs:
     name: Test
     runs-on: ubuntu-latest
     needs: [changes]
-    if: needs.changes.outputs.src == 'true'
+    # Runs on every pull request, not only source changes: codecov/project and
+    # codecov/patch are required checks, and a skipped job would leave them
+    # pending forever on documentation or workflow pull requests.
     # Codecov authenticates via GitHub OIDC: uploads to a protected branch are
     # rejected otherwise, which failed silently before.
     permissions:
