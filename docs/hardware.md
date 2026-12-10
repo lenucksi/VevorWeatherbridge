@@ -95,3 +95,5 @@ out of scope here.
 - [andylittle.net: isolated station analysis](https://andylittle.net/blog/2026/weewx-interceptor-isolated-weather-station) — BL602 module, HTTP-only uploads, no HTTPS
 - [Official PWS upload protocol](https://support.weather.com/s/article/PWS-Upload-Protocol) — WU protocol reference
 - [lasdou/vevor-yt60311](https://github.com/lasdou/vevor-yt60311) — Tuya firmware variant (battery data point)
+
+<!-- verify: docs-only pull request resolves the required checks -->
