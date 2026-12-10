@@ -1,10 +1,11 @@
 ---
 id: TASK-44
 title: Optionen für Batteriestatus der Außeneinheit bewerten (SDR/Tuya-Pfad)
-status: To Do
+status: Done
 assignee: []
 created_date: "2026-12-09T14:52:05Z"
-updated_date: "2026-12-09T14:52:07Z"
+updated_date: "2026-12-10T09:31:01Z"
+completed_date: "2026-12-10T09:31:01Z"
 labels:
   - research
   - hardware
@@ -42,3 +43,15 @@ Das WU-Protokoll überträgt keinen Batteriestatus; die Hardware meldet ihn aber
 5. Nur wenn die Entscheidung verfolgen lautet: Folge-Ticket für den gewählten Pfad anlegen (Hardware-Setup, MQTT-Publish, Tests) und hier nicht umsetzen.
 6. docs/hardware.md-Gap-Zeile gegen die Entscheidung prüfen.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Bewertung 2026-12-09: (1) rtl_433 + RTL-SDR: dekodiert battery_ok laut vevor_7in1.c, braucht aber Hardware (~30 EUR), USB-Zugriff, Container und einen zweiten Datenpfad neben MQTT - Aufwand mittel, Betriebsrisiko durch Empfang/Platzierung. (2) Tuya/Smart Life: nur mit YT60307/60311-Firmware, inkompatibel mit der WU-Firmware, die diese App bedient - kein Weg. (3) Firmware-Ersatz: kein Herstellerwerkzeug, nicht moeglich. (4) Verzicht: gewaehlt. Doku in docs/hardware.md, Abschnitt 'Battery status: why it is not in the app'.
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Optionen bewertet und Entscheidung dokumentiert: kein Batteriestatus im Addon. rtl_433/SDR waere der einzige technische Weg, verlangt aber Hardware und einen zweiten Datenpfad; Tuya scheidet mit der WU-Firmware aus, Firmware-Ersatz ist nicht moeglich. Begruendung und Entscheidung stehen in docs/hardware.md.
+<!-- SECTION:FINAL_SUMMARY:END -->
