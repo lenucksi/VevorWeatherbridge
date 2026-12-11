@@ -1,0 +1,42 @@
+# Dependabot instead of Renovate: the Mend app never picked this repository up,
+# and Dependabot only needs one switch in the fork settings instead of an app
+# installation. See .github/workflows/dependabot-auto-merge.yml for the merge.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /vevor-weatherbridge-go
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "chore(deps): "
+    open-pull-requests-limit: 5
+    groups:
+      go-modules:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: docker
+    directory: /vevor-weatherbridge-go
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "chore(deps): "
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "chore(deps): "
+    open-pull-requests-limit: 3
+    groups:
+      github-actions:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]

@@ -92,5 +92,7 @@
   },
   "semanticCommits": "enabled",
   "semanticCommitType": "chore",
-  "semanticCommitScope": "deps"
+  "semanticCommitScope": "deps",
+  "enabled": false,
+  "description": "Disabled: the Mend app never processed this repository, Dependabot in .github/dependabot.yml took over."
 }
