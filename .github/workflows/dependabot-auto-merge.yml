@@ -28,10 +28,12 @@ jobs:
       # Action bumps merge whatever the bump size: a broken action shows up in
       # the very workflow that uses it, so the green run is the proof. Source
       # dependencies still stop at majors.
+      # Note the spelling: dependabot.yml says "github-actions", the action
+      # output says "github_actions" with an underscore.
       - name: Enable auto-merge
         if: >-
           steps.metadata.outputs.update-type != 'version-update:semver-major' ||
-          steps.metadata.outputs.package-ecosystem == 'github-actions'
+          steps.metadata.outputs.package-ecosystem == 'github_actions'
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
