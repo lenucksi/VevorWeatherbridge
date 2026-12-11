@@ -18,6 +18,11 @@ on:
   schedule:
     - cron: '0 4 * * *'
   workflow_dispatch:
+    inputs:
+      bump:
+        description: Bump a patch before releasing
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -71,6 +76,7 @@ jobs:
           MERGED: ${{ github.event.pull_request.merged }}
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           BASE_CHANGED: ${{ steps.base.outputs.needs-updating }}
+          BUMP_INPUT: ${{ inputs.bump }}
         run: |
           set -euo pipefail
           release=false; bump=false; reason=""
@@ -79,7 +85,9 @@ jobs:
             push)
               release=true; reason="version bumped on main" ;;
             workflow_dispatch)
-              release=true; reason="manual run" ;;
+              release=true
+              if [ "${BUMP_INPUT:-false}" = "true" ]; then bump=true; fi
+              reason="manual run" ;;
             pull_request)
               if [ "${MERGED:-false}" = "true" ] && [[ "${LABELS:-}" == *security-update* ]]; then
                 release=true; bump=true; reason="merged security update"
