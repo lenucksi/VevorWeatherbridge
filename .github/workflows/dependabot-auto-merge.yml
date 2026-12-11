@@ -1,8 +1,8 @@
 name: Dependabot auto-merge
 
 # Dependabot has no automerge setting, so this is the documented pattern: read
-# the update type from the PR and hand it to GitHub's auto-merge. Majors stay
-# open for a human; everything else merges once CI and Codecov are green.
+# the update type from the PR and hand it to GitHub's auto-merge. Action bumps
+# merge at any size; source and image majors stay open for a human.
 on: pull_request
 
 permissions:
@@ -25,8 +25,13 @@ jobs:
         id: metadata
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
 
-      - name: Enable auto-merge for non-major updates
-        if: steps.metadata.outputs.update-type != 'version-update:semver-major'
+      # Action bumps merge whatever the bump size: a broken action shows up in
+      # the very workflow that uses it, so the green run is the proof. Source
+      # dependencies still stop at majors.
+      - name: Enable auto-merge
+        if: >-
+          steps.metadata.outputs.update-type != 'version-update:semver-major' ||
+          steps.metadata.outputs.package-ecosystem == 'github-actions'
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
