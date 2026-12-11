@@ -1,112 +1,31 @@
 name: Release
 
-# main is protected by required status checks: a push is accepted only when the
-# pushed commit already carries CI Summary, codecov/project and codecov/patch.
-# A freshly created bump commit never does, so a bot push is rejected - and the
-# bot is not exempted from the rule either. It does what the rule asks instead:
-# push the bump to a scratch branch, run CI on that exact commit via
-# workflow_dispatch (which always starts a run, even from GITHUB_TOKEN), and
-# only then fast-forward main. The same commit already has its checks.
-#
-# Triggers:
-#   push on config.yaml   a human bumped the version, tag and build it
-#   workflow_dispatch     manual run; "bump" bumps a patch first
-#   schedule 04:00        release when a merged security update is unreleased,
-#                         or on Sunday when main moved since the last tag
-#
-# The base image is digest-pinned in the Dockerfile, so Dependabot covers base
-# updates - rebuilding the same pin would produce the same image.
+# Single source of truth is the version in vevor-weatherbridge-go/config.yaml.
+# This workflow creates the tag and GitHub release only after a version bump
+# landed on main, then builds the images. It never pushes to main and never
+# opens a pull request, so required checks cannot block it.
 on:
   push:
     branches: [main]
     paths:
       - 'vevor-weatherbridge-go/config.yaml'
-  schedule:
-    - cron: '0 4 * * *'
   workflow_dispatch:
-    inputs:
-      bump:
-        description: Bump a patch before releasing
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 env:
-  VERSION_FILE: vevor-weatherbridge-go/config.yaml
+  REGISTRY: ghcr.io
 
 jobs:
-  decide:
-    name: Decide whether to release
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      release: ${{ steps.decide.outputs.release }}
-      bump: ${{ steps.decide.outputs.bump }}
-      reason: ${{ steps.decide.outputs.reason }}
-    steps:
-      - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Decide
-        id: decide
-        env:
-          EVENT: ${{ github.event_name }}
-          BUMP_INPUT: ${{ inputs.bump }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          release=false; bump=false; reason=""
-
-          case "$EVENT" in
-            push)
-              release=true; reason="version bumped on main" ;;
-            workflow_dispatch)
-              release=true; bump="${BUMP_INPUT:-false}"; reason="manual run" ;;
-            schedule)
-              if last_tag=$(git describe --tags --abbrev=0 2>/dev/null); then
-                since=$(git log -1 --format=%cI "$last_tag")
-                security=$(gh pr list --state merged --label security-update --limit 20 \
-                  --json mergedAt \
-                  --jq "[.[] | select(.mergedAt > \"$since\")] | length")
-                if [ "$security" -gt 0 ]; then
-                  release=true; bump=true; reason="security update merged"
-                elif [ "$(date -u +%u)" = "7" ] && \
-                     ! git diff --quiet "$last_tag"..HEAD -- vevor-weatherbridge-go/; then
-                  release=true; bump=true; reason="weekly batch"
-                fi
-              fi ;;
-          esac
-
-          {
-            echo "release=$release"
-            echo "bump=$bump"
-            echo "reason=$reason"
-          } >> "$GITHUB_OUTPUT"
-          echo "Decision: release=$release bump=$bump (${reason:-nothing to do})"
-
   release:
     name: Tag and release
-    needs: [decide]
-    if: needs.decide.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      actions: write        # gh workflow run / gh run watch
     outputs:
       version: ${{ steps.version.outputs.version }}
       created: ${{ steps.tag.outputs.created }}
-      sha: ${{ steps.promote.outputs.sha }}
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -117,51 +36,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-
-      # Bump on a scratch branch, prove it with CI there, then move main onto
-      # that already-green commit. A main that moved in the meantime makes the
-      # fast-forward fail on purpose: rebasing would create a new SHA without
-      # checks, so the next scheduled run retries instead.
-      - name: Bump, verify and promote
-        id: promote
-        if: needs.decide.outputs.bump == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          current=$(sed -n 's/^version: *//p' "$VERSION_FILE")
-          next="${current%.*}.$(( ${current##*.} + 1 ))"
-
-          sed -i "s/^version: .*/version: ${next}/" "$VERSION_FILE"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "release/${next}"
-          git commit -am "chore(release): ${next}"
-
-          sha=$(git rev-parse HEAD)
-          git push --force origin "release/${next}"
-
-          gh workflow run ci.yml --ref "release/${next}"
-          run_id=""
-          for _ in $(seq 1 30); do
-            run_id=$(gh run list --workflow ci.yml --commit "$sha" --limit 1 \
-              --json databaseId --jq '.[0].databaseId')
-            [ -n "$run_id" ] && break
-            sleep 5
-          done
-          if [ -z "$run_id" ]; then
-            echo "::error::CI run for $sha never appeared"
-            exit 1
-          fi
-          gh run watch "$run_id" --exit-status
-
-          git push origin "HEAD:main"
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
       - name: Read version from config.yaml
         id: version
         run: |
-          version=$(sed -n 's/^version: *//p' "$VERSION_FILE")
+          version=$(sed -n 's/^version: *//p' vevor-weatherbridge-go/config.yaml)
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Check whether the tag already exists
@@ -191,18 +70,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: vevor-weatherbridge-go-v${{ steps.version.outputs.version }}
-        run: |
-          gh release create "$TAG" --title "$TAG" --notes-file release-notes.md \
-            --target "$(git rev-parse HEAD)"
+        run: gh release create "$TAG" --title "$TAG" --notes-file release-notes.md --target "$GITHUB_SHA"
 
   build:
     name: Build images
     needs: [release]
-    if: needs.release.outputs.created == 'true'
+    if: needs.release.outputs.created == 'true' || github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/build-addon.yml
-    with:
-      # The caller's github.sha is the dispatch ref, not the promoted commit.
-      ref: ${{ needs.release.outputs.sha || github.sha }}
     permissions:
       contents: read
       packages: write
