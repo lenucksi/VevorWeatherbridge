@@ -1,14 +1,22 @@
 name: Release
 
-# Single source of truth is the version in vevor-weatherbridge-go/config.yaml.
-# This workflow creates the tag and GitHub release only after a version bump
-# landed on main, then builds the images. It never pushes to main and never
-# opens a pull request, so required checks cannot block it.
+# One release entry point, four reasons to release:
+#   push on config.yaml   a human bumped the version (unchanged path)
+#   workflow_dispatch     manual run, releases whatever config.yaml says
+#   pull_request closed   merged security update, bump a patch and ship it now
+#   schedule 04:00        the base image digest really changed, or it is Sunday
+#                         and main is ahead of the last tag
+# The tag, the changelog and the images all derive from the version in
+# vevor-weatherbridge-go/config.yaml. Nothing here opens a pull request.
 on:
   push:
     branches: [main]
     paths:
       - 'vevor-weatherbridge-go/config.yaml'
+  pull_request:
+    types: [closed]
+  schedule:
+    - cron: '0 4 * * *'
   workflow_dispatch:
 
 permissions:
@@ -16,10 +24,88 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
+  VERSION_FILE: vevor-weatherbridge-go/config.yaml
 
 jobs:
+  decide:
+    name: Decide whether to release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      release: ${{ steps.decide.outputs.release }}
+      bump: ${{ steps.decide.outputs.bump }}
+      reason: ${{ steps.decide.outputs.reason }}
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Did the base image change since the last release?
+        id: base
+        if: github.event_name == 'schedule'
+        uses: lucacome/docker-image-update-checker@a9613235d22dc951741aef2b6301da8db05ea5f6 # v3.1.3
+        with:
+          base-image: ghcr.io/home-assistant/base:3.24
+          image: ${{ env.REGISTRY }}/${{ github.repository_owner }}/vevor-weatherbridge-go-amd64:latest
+          platforms: linux/amd64
+
+      - name: Decide
+        id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          MERGED: ${{ github.event.pull_request.merged }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          BASE_CHANGED: ${{ steps.base.outputs.needs-updating }}
+        run: |
+          set -euo pipefail
+          release=false; bump=false; reason=""
+
+          case "$EVENT" in
+            push)
+              release=true; reason="version bumped on main" ;;
+            workflow_dispatch)
+              release=true; reason="manual run" ;;
+            pull_request)
+              if [ "${MERGED:-false}" = "true" ] && [[ "${LABELS:-}" == *security-update* ]]; then
+                release=true; bump=true; reason="merged security update"
+              fi ;;
+            schedule)
+              if [ "${BASE_CHANGED:-false}" = "true" ]; then
+                release=true; bump=true; reason="base image digest changed"
+              elif [ "$(date -u +%u)" = "7" ]; then
+                last_tag=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+                if [ -z "$last_tag" ] || ! git diff --quiet "$last_tag"..HEAD -- vevor-weatherbridge-go/; then
+                  release=true; bump=true; reason="weekly batch with unreleased changes"
+                fi
+              fi ;;
+          esac
+
+          {
+            echo "release=$release"
+            echo "bump=$bump"
+            echo "reason=$reason"
+          } >> "$GITHUB_OUTPUT"
+          echo "Decision: release=$release bump=$bump (${reason:-nothing to do})"
+
   release:
     name: Tag and release
+    needs: [decide]
+    if: needs.decide.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -37,10 +123,27 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Bump the patch version
+        id: bump
+        if: needs.decide.outputs.bump == 'true'
+        run: |
+          set -euo pipefail
+          current=$(sed -n 's/^version: *//p' "$VERSION_FILE")
+          major=$(echo "$current" | cut -d. -f1)
+          minor=$(echo "$current" | cut -d. -f2)
+          patch=$(echo "$current" | cut -d. -f3)
+          next="${major}.${minor}.$((patch + 1))"
+          sed -i "s/^version: .*/version: ${next}/" "$VERSION_FILE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(release): ${next}"
+          git push origin HEAD:main
+          echo "version=$next" >> "$GITHUB_OUTPUT"
+
       - name: Read version from config.yaml
         id: version
         run: |
-          version=$(sed -n 's/^version: *//p' vevor-weatherbridge-go/config.yaml)
+          version=$(sed -n 's/^version: *//p' "$VERSION_FILE")
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Check whether the tag already exists
@@ -75,7 +178,7 @@ jobs:
   build:
     name: Build images
     needs: [release]
-    if: needs.release.outputs.created == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.release.outputs.created == 'true'
     uses: ./.github/workflows/build-addon.yml
     permissions:
       contents: read

@@ -24,6 +24,17 @@ jobs:
       - name: Read the update type
         id: metadata
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          alert-lookup: true
+
+      # The release workflow watches this label to ship security updates at once
+      # instead of waiting for the weekly batch.
+      - name: Mark security updates
+        if: steps.metadata.outputs.alert-state == 'OPEN'
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh pr edit "$PR_URL" --add-label security-update
 
       # Action bumps merge whatever the bump size: a broken action shows up in
       # the very workflow that uses it, so the green run is the proof. Source
@@ -33,7 +44,8 @@ jobs:
       - name: Enable auto-merge
         if: >-
           steps.metadata.outputs.update-type != 'version-update:semver-major' ||
-          steps.metadata.outputs.package-ecosystem == 'github_actions'
+          steps.metadata.outputs.package-ecosystem == 'github_actions' ||
+          steps.metadata.outputs.alert-state == 'OPEN'
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
