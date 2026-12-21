@@ -17,6 +17,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      actions: write
 
     steps:
       - name: Harden the runner (Audit all outbound calls)
@@ -39,6 +40,22 @@ jobs:
           echo "$open_prs" | jq -r '.[] | select(.autoMergeRequest != null and (.isCrossRepository | not)) | .number' |
           while read -r pr; do
             [ -n "$pr" ] || continue
-            echo "Updating PR #$pr"
-            gh pr update-branch "$pr" --repo "$REPO" || echo "update-branch skipped for #$pr"
+            if ! gh pr update-branch "$pr" --repo "$REPO"; then
+              echo "update-branch skipped for #$pr"
+              continue
+            fi
+            shift_sha=$(gh pr view "$pr" --repo "$REPO" --json headRefOid --jq .headRefOid)
+            # The synchronize run triggered by a GITHUB_TOKEN push waits for
+            # approval; approve it so the required checks actually run.
+            run_ids=""
+            for _ in 1 2 3 4 5 6; do
+              run_ids=$(gh api "repos/$REPO/actions/runs?head_sha=$shift_sha" \
+                --jq '.workflow_runs[] | select(.conclusion == "action_required") | .id')
+              [ -n "$run_ids" ] && break
+              sleep 5
+            done
+            for id in $run_ids; do
+              gh api -X POST "repos/$REPO/actions/runs/$id/approve" --silent \
+                && echo "approved run $id" || echo "approve failed for run $id"
+            done
           done
