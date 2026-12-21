@@ -1,0 +1,42 @@
+name: Update behind PRs
+
+# The ruleset requires branches to be up to date with main. Dependabot rebases
+# on conflicts only, never because the branch is merely behind, and auto-merge
+# cannot merge a BEHIND pull request. So whenever main moves, fast-forward the
+# open bot PRs that already have auto-merge enabled.
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  update:
+    name: Update behind PRs
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Update branch of behind PRs with auto-merge
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # Only PRs from this repository, only those whose auto-merge is already
+          # enabled: a human PR without auto-merge is not ours to touch.
+          gh pr list --repo "$REPO" --state open --limit 50 \
+            --json number,mergeStateStatus,autoMergeRequest,isCrossRepository \
+            --jq '.[] | select(.autoMergeRequest != null and .mergeStateStatus == "BEHIND" and (.isCrossRepository | not)) | .number' |
+          while read -r pr; do
+            [ -n "$pr" ] || continue
+            echo "Updating PR #$pr"
+            gh pr update-branch "$pr" --repo "$REPO" || echo "update-branch failed for #$pr"
+          done
