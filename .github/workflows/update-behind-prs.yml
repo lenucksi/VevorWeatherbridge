@@ -32,12 +32,13 @@ jobs:
           set -euo pipefail
           # Only PRs from this repository, only those whose auto-merge is already
           # enabled: a human PR without auto-merge is not ours to touch.
+          # mergeStateStatus reads UNKNOWN for a GitHub App token, so there is no
+          # pre-check: updating an up-to-date branch just fails and is ignored.
           open_prs=$(gh pr list --repo "$REPO" --state open --limit 50 \
-            --json number,mergeStateStatus,autoMergeRequest,isCrossRepository)
-          echo "open PRs: $open_prs"
-          echo "$open_prs" | jq -r '.[] | select(.autoMergeRequest != null and .mergeStateStatus == "BEHIND" and (.isCrossRepository | not)) | .number' |
+            --json number,autoMergeRequest,isCrossRepository)
+          echo "$open_prs" | jq -r '.[] | select(.autoMergeRequest != null and (.isCrossRepository | not)) | .number' |
           while read -r pr; do
             [ -n "$pr" ] || continue
             echo "Updating PR #$pr"
-            gh pr update-branch "$pr" --repo "$REPO" || echo "update-branch failed for #$pr"
+            gh pr update-branch "$pr" --repo "$REPO" || echo "update-branch skipped for #$pr"
           done
