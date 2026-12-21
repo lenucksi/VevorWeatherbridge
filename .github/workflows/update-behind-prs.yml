@@ -32,9 +32,10 @@ jobs:
           set -euo pipefail
           # Only PRs from this repository, only those whose auto-merge is already
           # enabled: a human PR without auto-merge is not ours to touch.
-          gh pr list --repo "$REPO" --state open --limit 50 \
-            --json number,mergeStateStatus,autoMergeRequest,isCrossRepository \
-            --jq '.[] | select(.autoMergeRequest != null and .mergeStateStatus == "BEHIND" and (.isCrossRepository | not)) | .number' |
+          open_prs=$(gh pr list --repo "$REPO" --state open --limit 50 \
+            --json number,mergeStateStatus,autoMergeRequest,isCrossRepository)
+          echo "open PRs: $open_prs"
+          echo "$open_prs" | jq -r '.[] | select(.autoMergeRequest != null and .mergeStateStatus == "BEHIND" and (.isCrossRepository | not)) | .number' |
           while read -r pr; do
             [ -n "$pr" ] || continue
             echo "Updating PR #$pr"
