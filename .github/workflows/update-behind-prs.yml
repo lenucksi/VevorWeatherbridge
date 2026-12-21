@@ -3,7 +3,12 @@ name: Update behind PRs
 # The ruleset requires branches to be up to date with main. Dependabot rebases
 # on conflicts only, never because the branch is merely behind, and auto-merge
 # cannot merge a BEHIND pull request. So whenever main moves, fast-forward the
-# open bot PRs that already have auto-merge enabled.
+# open bot PRs that already have auto-merge enabled and approve the resulting
+# synchronize runs (a GITHUB_TOKEN push leaves them in action_required).
+#
+# Not covered: pull requests that change .github/workflows/*. GITHUB_TOKEN has
+# no `workflows` permission, so update-branch is refused for them and they stay
+# until a human updates the branch.
 on:
   push:
     branches: [main]
@@ -40,22 +45,38 @@ jobs:
           echo "$open_prs" | jq -r '.[] | select(.autoMergeRequest != null and (.isCrossRepository | not)) | .number' |
           while read -r pr; do
             [ -n "$pr" ] || continue
+            old_sha=$(gh pr view "$pr" --repo "$REPO" --json headRefOid --jq .headRefOid)
             if ! gh pr update-branch "$pr" --repo "$REPO"; then
               echo "update-branch skipped for #$pr"
               continue
             fi
-            shift_sha=$(gh pr view "$pr" --repo "$REPO" --json headRefOid --jq .headRefOid)
+
             # The synchronize run triggered by a GITHUB_TOKEN push waits for
             # approval; approve it so the required checks actually run.
+            # headRefOid can lag right after the update, so wait for the change.
+            new_sha="$old_sha"
+            for _ in 1 2 3 4 5 6 7 8 9 10; do
+              cur=$(gh pr view "$pr" --repo "$REPO" --json headRefOid --jq .headRefOid)
+              if [ "$cur" != "$old_sha" ]; then
+                new_sha="$cur"
+                break
+              fi
+              sleep 3
+            done
+            if [ "$new_sha" = "$old_sha" ]; then
+              echo "head of #$pr did not change"
+              continue
+            fi
+
             run_ids=""
             for _ in 1 2 3 4 5 6; do
-              run_ids=$(gh api "repos/$REPO/actions/runs?head_sha=$shift_sha" \
+              run_ids=$(gh api "repos/$REPO/actions/runs?head_sha=$new_sha" \
                 --jq '.workflow_runs[] | select(.conclusion == "action_required") | .id')
               [ -n "$run_ids" ] && break
               sleep 5
             done
             for id in $run_ids; do
               gh api -X POST "repos/$REPO/actions/runs/$id/approve" --silent \
-                && echo "approved run $id" || echo "approve failed for run $id"
+                && echo "approved run $id for #$pr" || echo "approve failed for run $id"
             done
           done
